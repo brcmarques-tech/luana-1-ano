@@ -13,7 +13,8 @@
 // ---- horários (Brasília, -03:00) -------------------------------------------
 export const HORA_HISTORIA = new Date('2026-12-31T23:00:00-03:00').getTime();
 export const HORA_VIRADA   = new Date('2027-01-01T00:00:00-03:00').getTime();
-export const HORA_CARTA    = new Date('2027-12-31T23:59:00-03:00').getTime();
+// a carta abre junto com a virada (sem selo até o fim do ano)
+export const HORA_CARTA    = HORA_VIRADA;
 
 // ---- músicas do casal ("era você" em 5 línguas) ----------------------------
 export const MUSICAS = {
