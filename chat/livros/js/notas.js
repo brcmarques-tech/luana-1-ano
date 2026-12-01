@@ -861,7 +861,6 @@ export function mountNotas(container, ctx) {
         <button type="button" data-v="nos">Nós</button><button type="button" data-v="eu">Eu</button><button type="button" data-v="outro">${Pron(other)}</button>
       </div>
       <button type="button" class="nt-sort" data-c="sort"></button>
-      <button type="button" class="nt-sort" data-c="export" aria-label="Exportar notas em Markdown">⇩ .md</button>
     </div>
     <div class="nt-chips nt-chips-kind" data-c="kinds"></div>
     <div class="nt-list" data-c="list" aria-live="polite"></div>
@@ -938,7 +937,6 @@ export function mountNotas(container, ctx) {
   q('who').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view.who = b.dataset.v; syncBar(); list.render(); };
   q('kinds').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view.kind = b.dataset.v; list.render(); };
   q('sort').onclick = () => { view.sort = view.sort === 'page' ? 'date' : 'page'; syncBar(); list.render(); };
-  q('export').onclick = async () => { const m = await import('./exportar.js'); m.exportarNotas(ctx); };
   emptyEl.onclick = (e) => { if (e.target.closest('[data-c="clear"]')) { view.who = 'nos'; view.kind = 'todos'; syncBar(); list.render(); } };
 
   // ---------- compositor ----------
