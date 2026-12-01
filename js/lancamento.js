@@ -51,6 +51,11 @@ async function falta() {
   return ms;
 }
 
+/** hora "de verdade" (servidor), em ms. */
+export async function agoraServidor() {
+  return Date.now() + (await clockOffset());
+}
+
 /** true se o 2.0 já pode aparecer. */
 export async function liberado() {
   return (await falta()) <= 0;

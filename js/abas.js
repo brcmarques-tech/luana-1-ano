@@ -3,7 +3,23 @@
 // da barra, nem o módulo, nem o chat. Na virada, com o site aberto, a barra
 // entra sozinha (sem recarregar a página).
 
-import { quandoLiberar } from './lancamento.js';
+import { quandoLiberar, agoraServidor } from './lancamento.js';
+
+// Noite da virada: das 23h do dia 31 às 2h do dia 1º, abrir o site leva direto
+// pra /virada/. Quem volta de lá vem com ?site=1 (vale pra sessão inteira).
+// Teste só em localhost: ?noite=ja
+const NOITE_DE = new Date('2026-12-31T23:00:00-03:00').getTime();
+const NOITE_ATE = new Date('2027-01-01T02:00:00-03:00').getTime();
+(async () => {
+  const qs = new URLSearchParams(location.search);
+  try {
+    if (qs.get('site') === '1') sessionStorage.setItem('nos_site', '1');
+    if (sessionStorage.getItem('nos_site')) return;
+  } catch { /* sem storage: segue a regra do horário */ }
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const agora = local && qs.get('noite') === 'ja' ? NOITE_DE : await agoraServidor();
+  if (agora >= NOITE_DE && agora < NOITE_ATE) location.replace('/virada/');
+})();
 
 const css = (href) => new Promise((resolve) => {
   const l = document.createElement('link');
