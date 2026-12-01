@@ -1,9 +1,10 @@
 // Service worker do chat "Nós 💛" (escopo /chat/)
 // - stale-while-revalidate só para os arquivos do chat e assets do site (mesma origem)
 // - NUNCA cacheia a API (outra origem) nem socket.io
-// - push: notificação só se não houver janela do chat visível
+// - push: notificação só se não houver janela do chat visível (mensagem); chamada sempre toca
+//   (o servidor só manda o push de chamada quando nenhuma aba do outro está visível)
 
-const VERSION = 'nos-chat-v4';
+const VERSION = 'nos-chat-v5';
 const SCOPE = new URL(self.registration.scope);
 const SCOPE_PATH = SCOPE.pathname; // ex.: /chat/
 const INDEX = new URL('./', SCOPE).href;
@@ -23,6 +24,9 @@ const SHELL = [
   './js/media.js',
   './js/map.js',
   './js/push.js',
+  './js/call.js', // chamadas de voz/vídeo (import sob demanda depois do /me)
+  './css/call.css',
+  '../js/som.js', // mudo global (o call.js importa)
   '../js/lancamento.js', // hora do lançamento (compartilhado com o site)
   './manifest.webmanifest',
   '../assets/img/avatar-bruno.jpg',
@@ -62,7 +66,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(swr(event, req, key));
     return;
   }
-  if (url.pathname.startsWith(SCOPE_PATH) || url.pathname.startsWith('/assets/') || url.pathname === '/js/lancamento.js') {
+  if (url.pathname.startsWith(SCOPE_PATH) || url.pathname.startsWith('/assets/') || url.pathname === '/js/lancamento.js' || url.pathname === '/js/som.js') {
     event.respondWith(swr(event, req));
   }
 });
@@ -102,8 +106,9 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' };
   }
   event.waitUntil((async () => {
+    const call = data.tag === 'call';
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const visible = wins.some((c) => {
+    const visible = !call && wins.some((c) => {
       if (c.visibilityState !== 'visible' || !isChatUrl(c.url)) return false;
       // dentro do site (iframe): só conta se o painel do chat estiver aberto
       return c.frameType === 'nested' ? embedVisible.get(c.id) === true : true;
@@ -113,15 +118,23 @@ self.addEventListener('push', (event) => {
       body: data.body || 'Nova mensagem 💛',
       icon: new URL('../assets/icons/icon-192.png', SCOPE).href,
       badge: new URL('../assets/icons/icon-192.png', SCOPE).href,
-      tag: 'chat',
+      tag: data.tag || 'chat',
       renotify: true,
-      data: { url: data.url || INDEX },
+      // chamada: fica na tela até a pessoa tocar, vibrando como telefone
+      requireInteraction: call,
+      ...(call ? { vibrate: [600, 300, 600, 300, 600] } : {}),
+      data: { url: data.url || INDEX, tag: data.tag || 'chat', callId: data.callId || null },
     });
   })());
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const data = event.notification.data || {};
+  // chamada: o payload traz '/?aba=conversa&chamada=<id>'; mensagem: abre o site na aba Conversa (como antes)
+  const target = data.tag === 'call' && typeof data.url === 'string' && data.url.startsWith('/')
+    ? new URL(data.url, self.location.origin).href
+    : new URL('/?aba=conversa', self.location.origin).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     // site aberto (app com a barra de abas): foca e pede a aba Conversa
@@ -133,6 +146,7 @@ self.addEventListener('notificationclick', (event) => {
     // chat aberto sozinho (/chat/ instalado como app)
     const chat = wins.find((c) => c.frameType !== 'nested' && isChatUrl(c.url));
     if (chat) return chat.focus();
-    return self.clients.openWindow(new URL('/?aba=conversa', self.location.origin).href);
+    // (o convite da chamada que ainda toca é reenviado pelo servidor quando o call.js conecta)
+    return self.clients.openWindow(target);
   })());
 });

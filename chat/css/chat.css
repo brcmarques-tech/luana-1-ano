@@ -571,3 +571,28 @@ a { color: var(--yellow); }
 /* aba Fotos do app (?embed=1&view=fotos): a galeria é a página inteira */
 .fotos-view .gallery .ov-head { min-height: 52px; }
 .fotos-view .gallery .ov-title { padding-left: 8px; font-size: 30px; color: var(--yellow); }
+
+/* ===== aviso de chamada no histórico (📞/🎥, gravado pelo servidor) ===== */
+.row.call-row { justify-content: center; margin: 10px 0; }
+.call-log {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 80%;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(26, 10, 46, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #fff;
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.call-log:active { transform: scale(0.97); }
+.call-log-text { font-weight: 600; }
+.call-log-sub { font-size: 0.72rem; opacity: 0.72; }
+.call-log.missed .call-log-text { color: #ff8fa8; }

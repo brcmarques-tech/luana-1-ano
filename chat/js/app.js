@@ -38,6 +38,7 @@ const S = {
   suppressUntil: 0,
   ctxOpenedAt: 0,
   playing: null, // clientId do áudio tocando
+  calls: null, // módulo de chamadas (call.js), depois do /me
 };
 
 const list = () => $('msg-list');
@@ -93,7 +94,8 @@ function setVisible(v) {
 }
 function pauseAllMedia() {
   if (!audioEl.paused) audioEl.pause();
-  document.querySelectorAll('video').forEach((v) => { if (!v.paused) v.pause(); });
+  // a chamada em andamento (call.js) segue tocando mesmo com a aba escondida
+  document.querySelectorAll('video').forEach((v) => { if (!v.paused && !v.nosSemMudo) v.pause(); });
   // campo focado numa aba escondida deixaria o teclado aberto
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
 }
@@ -188,6 +190,52 @@ async function afterMe() {
   maybeFirstNotice();
   maybeInfoBanner();
   Push.resyncPush();
+  startCalls();
+}
+
+// ================= chamadas de voz/vídeo (call.js) =================
+// Só chega aqui com o chat liberado (boot roda depois do lançamento ou dentro do site,
+// que só monta a aba depois dele): o call.js é baixado sob demanda, nunca antes.
+let callsLoading = false;
+async function startCalls() {
+  if (S.calls || callsLoading || !S.token || !S.me || !S.other.id) return;
+  callsLoading = true;
+  try {
+    const { initCalls } = await import('./call.js');
+    if (S.calls || !S.token) return;
+    S.calls = initCalls({
+      apiUrl: API_URL,
+      token: S.token,
+      me: S.me,
+      other: { id: S.other.id, name: S.other.name || cap(S.other.id) },
+      avatarUrl: (user) => new URL(avatarOf(user), location.href).href,
+    });
+    S.calls.onIncoming(() => {
+      // dentro do site: a tela de chamada é deste iframe — traz a aba Conversa para a frente
+      toParent({ type: 'nos:tab', tab: 'conversa' });
+    });
+    $('btn-call-voz').onclick = () => S.calls?.startCall('voz');
+    $('btn-call-video').onclick = () => S.calls?.startCall('video');
+    $('btn-call-voz').hidden = $('btn-call-video').hidden = false;
+    // veio do toque na notificação da chamada (?chamada=<id>): o convite volta sozinho ao conectar
+    const params = new URLSearchParams(location.search);
+    if (params.has('chamada')) {
+      params.delete('chamada');
+      const q = params.toString();
+      history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
+    }
+  } catch (e) {
+    console.warn('[chat] chamadas indisponíveis', e);
+  } finally {
+    callsLoading = false;
+  }
+}
+
+function stopCalls() {
+  try { S.calls?.destroy(); } catch { /* nada */ }
+  S.calls = null;
+  const v = document.getElementById('btn-call-voz');
+  if (v) v.hidden = $('btn-call-video').hidden = true;
 }
 
 function showGate() {
@@ -247,6 +295,7 @@ function wireGate() {
 }
 
 function onUnauthorized() {
+  stopCalls();
   try { S.socket?.disconnect(); } catch { /* nada */ }
   clearToken();
   showGate();
@@ -336,7 +385,10 @@ async function connectSocket() {
   s.on('message:failed', onFailed);
   s.on('profile', (p) => {
     avatars[p.user] = p.avatarVersion;
-    if (p.user === S.other.id) $('other-avatar').src = avatarOf(p.user);
+    if (p.user === S.other.id) {
+      $('other-avatar').src = avatarOf(p.user);
+      S.calls?.setAvatar(new URL(avatarOf(p.user), location.href).href);
+    }
     const cached = store.get('me');
     if (cached) {
       if (p.user === cached.me) cached.myAvatarVersion = p.avatarVersion;
@@ -637,7 +689,7 @@ function createRow(m) {
 function paintRow(row, m) {
   const first = row.classList.contains('first');
   const hasReact = m.reactions && Object.values(m.reactions).some(Boolean) && !m.deletedAt;
-  row.className = 'row' + (isMine(m) ? ' mine' : '') + (first ? ' first' : '') + (hasReact ? ' has-react' : '');
+  row.className = 'row' + (isMine(m) ? ' mine' : '') + (first ? ' first' : '') + (hasReact ? ' has-react' : '') + (isCallLog(m) ? ' call-row' : '');
   row.innerHTML = `<span class="swipe-icon">↩️</span>${bubbleHtml(m)}`;
   // miniatura borrada de fundo: pelo style do elemento, nunca montando CSS em string
   const ph = row.querySelector('.media.has-ph');
@@ -710,7 +762,18 @@ function failLine(m) {
   return `<span class="fail-line" data-act="retry">⚠ Falha no envio${why} · tocar para tentar de novo</span>`;
 }
 
+// histórico de chamada gravado pelo servidor (clientId call-<id>): vira um aviso centralizado
+const isCallLog = (m) => m.type === 'text' && !m.deletedAt && /^call-/.test(m.clientId || '') && /^(📞|🎥)/u.test(m.text || '');
+function callLogHtml(m) {
+  const video = m.text.startsWith('🎥');
+  const missed = /perdida|recusada|não atendida/.test(m.text);
+  const who = isMine(m) ? 'você ligou' : `${esc(nameOf(m.author))} ligou`;
+  return `<button type="button" class="call-log${missed ? ' missed' : ''}" data-act="callback" data-kind="${video ? 'video' : 'voz'}" aria-label="${esc(m.text)} — tocar para ligar de volta">`
+    + `<span class="call-log-text">${esc(m.text)}</span><span class="call-log-sub">${who} · ${fmtTime(m.createdAt)} · ligar de volta</span></button>`;
+}
+
 function bubbleHtml(m) {
+  if (isCallLog(m)) return callLogHtml(m);
   if (m.deletedAt) {
     return `<div class="bubble deleted"><div class="text">🚫 mensagem apagada${spacer(m)}</div>${metaHtml(m)}</div>`;
   }
@@ -1924,6 +1987,7 @@ function wireUi() {
     const row = e.target.closest('.row');
     if (!row) return;
     e.preventDefault();
+    if (row.classList.contains('call-row')) return;
     if (!G || !G.lpFired) openCtx(row.dataset.cid);
     resetGesture();
     S.suppressUntil = Date.now() + 500;
@@ -2020,6 +2084,7 @@ function onListClick(e) {
       return;
     }
     case 'retry': return retry(cid);
+    case 'callback': return S.calls?.startCall(actEl.dataset.kind === 'video' ? 'video' : 'voz');
     case 'maps': return window.open(`https://www.google.com/maps?q=${Number(m.lat)},${Number(m.lng)}`, '_blank', 'noopener');
     case 'dl': return; // o link baixa sozinho (Content-Disposition)
     default:
@@ -2032,6 +2097,7 @@ let G = null;
 function onPointerDown(e) {
   const row = e.target.closest('.row');
   if (!row || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (row.classList.contains('call-row')) return; // aviso de chamada: sem responder/menu
   G = { row, x: e.clientX, y: e.clientY, dx: 0, swiping: false, lpFired: false, type: e.pointerType };
   G.lp = setTimeout(() => {
     if (!G || G.swiping) return;

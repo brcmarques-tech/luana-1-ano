@@ -356,11 +356,13 @@ addEventListener('storage', (e) => {
 
 setBadge(cachedUnread());
 
-// aba pedida na URL (?aba=conversa — clique da notificação) ou a de antes de recarregar
+// aba pedida na URL (?aba=conversa — clique da notificação) ou a de antes de recarregar.
+// &chamada=<id> (notificação de chamada) só limpa: o call.js da Conversa recebe o convite de novo ao conectar
 const params = new URLSearchParams(location.search);
 const asked = params.get('aba');
-if (asked) {
+if (asked || params.has('chamada')) {
   params.delete('aba');
+  params.delete('chamada');
   const q = params.toString();
   history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
 }

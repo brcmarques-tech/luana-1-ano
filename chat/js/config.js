@@ -1,7 +1,17 @@
 // Configuração do chat "Nós 💛"
 
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
-export const API_URL = LOCAL ? 'http://localhost:3003' : 'https://luana-api-88aw.onrender.com';
+// teste local: ?api=<porta> aponta o chat (e as abas, pelo sessionStorage) para outra instância
+// da API em localhost. Fora de localhost não existe override.
+const localApi = () => {
+  let port = new URLSearchParams(location.search).get('api');
+  try {
+    if (/^\d{2,5}$/.test(port || '')) sessionStorage.setItem('nos.apiPort', port);
+    else port = sessionStorage.getItem('nos.apiPort');
+  } catch { /* sem storage */ }
+  return 'http://localhost:' + (/^\d{2,5}$/.test(port || '') ? port : '3003');
+};
+export const API_URL = LOCAL ? localApi() : 'https://luana-api-88aw.onrender.com';
 
 export const MAX_FILE = 200 * 1024 * 1024; // 200 MB
 export const BG_DEFAULT = 12; // foto de fundo padrão: balloon-12.jpg

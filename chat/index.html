@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="css/chat.css" />
+  <link rel="stylesheet" href="css/call.css" />
   <!-- módulos do chat em paralelo (sem cascata de import) -->
   <link rel="modulepreload" href="js/app.js" />
   <link rel="modulepreload" href="js/config.js" />
@@ -86,6 +87,8 @@
           <div class="who-status" id="other-status">&nbsp;</div>
         </div>
         <a class="icon-btn" id="btn-books" href="livros/" aria-label="Nossos livros" title="Nossos livros">📚</a>
+        <button class="icon-btn" id="btn-call-voz" type="button" aria-label="Ligar" title="Ligar" hidden>📞</button>
+        <button class="icon-btn" id="btn-call-video" type="button" aria-label="Chamada de vídeo" title="Chamada de vídeo" hidden>🎥</button>
         <button class="icon-btn" id="btn-map" type="button" aria-label="Onde a gente está" title="Onde a gente está">📍</button>
         <button class="icon-btn" id="btn-menu" type="button" aria-label="Menu" title="Menu">⋮</button>
       </header>
