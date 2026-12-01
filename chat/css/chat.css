@@ -554,3 +554,17 @@ a { color: var(--yellow); }
   .messages { padding-left: max(10px, calc(50% - 380px)); padding-right: max(10px, calc(50% - 380px)); }
   .composer { padding-left: max(8px, calc(50% - 384px)); padding-right: max(8px, calc(50% - 384px)); }
 }
+
+/* ===== toque instantâneo (sem atraso de duplo toque) ===== */
+/* :where() = especificidade zero: quem já define touch-action (enviar/gravar, bolhas) continua mandando */
+:where(button, a, [data-act], textarea, input) { touch-action: manipulation; }
+.send-btn:not(.recording):active { transform: scale(0.92); }
+
+/* miniatura borrada atrás da foto/vídeo enquanto a imagem de verdade carrega */
+.media.has-ph { background-size: cover; background-position: center; }
+
+/* ===== modo embutido no site (iframe ?embed=1) ===== */
+.embed-close { font-size: 24px; margin-left: -6px; margin-right: -4px; }
+.embed .topbar { padding-left: 4px; }
+.gate { position: relative; }
+.gate-close { position: absolute; top: calc(8px + var(--safe-top)); left: 8px; }

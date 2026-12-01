@@ -12,24 +12,51 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/chat.css" />
+  <!-- módulos do chat em paralelo (sem cascata de import) -->
+  <link rel="modulepreload" href="js/app.js" />
+  <link rel="modulepreload" href="js/config.js" />
+  <link rel="modulepreload" href="js/api.js" />
+  <link rel="modulepreload" href="js/util.js" />
+  <link rel="modulepreload" href="js/media.js" />
+  <link rel="modulepreload" href="js/map.js" />
+  <link rel="modulepreload" href="js/push.js" />
+  <!-- fontes sem bloquear a primeira pintura (display=swap; até chegar, usa a do sistema) -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Quicksand:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Quicksand:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+  <script>
+    // já abre conexão com a API e baixa o socket.io em paralelo (mesma regra do config.js)
+    (function () {
+      var local = ['localhost', '127.0.0.1'].indexOf(location.hostname) >= 0;
+      var api = local ? 'http://localhost:3003' : 'https://luana-api-88aw.onrender.com';
+      var add = function (rel, href, extra) {
+        var l = document.createElement('link');
+        l.rel = rel; l.href = href;
+        for (var k in extra) l.setAttribute(k, extra[k]);
+        document.head.appendChild(l);
+      };
+      add('preconnect', api, { crossorigin: '' });
+      add('preconnect', api, {});
+      add('preload', api + '/socket.io/socket.io.js', { as: 'script', fetchpriority: 'low' });
+    })();
+  </script>
 </head>
 <body>
   <div id="app" class="app">
     <!-- tela sem token -->
     <section id="gate" class="gate" hidden>
+      <button class="icon-btn embed-close gate-close" type="button" data-embed-close hidden aria-label="Voltar para o site">←</button>
       <div class="gate-card">
         <h1>Nós 💛</h1>
         <p>Quem é você?</p>
         <div class="gate-avatars">
           <button type="button" class="gate-pick" data-user="bruno">
-            <img src="../assets/img/card-bruno.jpg" alt="" />
+            <img src="../assets/img/avatar-bruno.jpg" alt="" loading="lazy" decoding="async" />
             <span>Bruno</span>
           </button>
           <span class="gate-heart">💛</span>
           <button type="button" class="gate-pick" data-user="luana">
-            <img src="../assets/img/card-luana.jpg" alt="" />
+            <img src="../assets/img/avatar-luana.jpg" alt="" loading="lazy" decoding="async" />
             <span>Luana</span>
           </button>
         </div>
@@ -47,6 +74,7 @@
       <div class="chat-bg" id="chat-bg"></div>
 
       <header class="topbar">
+        <button class="icon-btn embed-close" type="button" data-embed-close hidden aria-label="Voltar para o site">←</button>
         <img id="other-avatar" class="avatar" src="" alt="" />
         <div class="who">
           <div class="who-name" id="other-name">…</div>

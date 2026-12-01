@@ -47,12 +47,60 @@ const avatars = { bruno: null, luana: null };
 const avatarOf = (id) =>
   avatars[id] && S.token
     ? `${API_URL}/chat/avatar/${id}?k=${encodeURIComponent(S.token)}&v=${avatars[id]}`
-    : `../assets/img/card-${id === 'luana' ? 'luana' : 'bruno'}.jpg`;
+    : `../assets/img/avatar-${id === 'luana' ? 'luana' : 'bruno'}.jpg`;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const nameOf = (id) => (id === S.me ? 'Você' : S.other.name || cap(id));
 const limitUpload = makeLimiter(2);
 const audioEl = new Audio();
 let liveMap = null;
+
+// ================= modo embutido (iframe dentro do site da Luana) =================
+// ?embed=1 dentro de um iframe da mesma origem: o site mostra/esconde o painel e
+// avisa por postMessage se o chat está à vista. Escondido, o chat continua
+// conectado (mensagens chegam, badge atualiza), mas não marca nada como lido.
+const EMBED = new URLSearchParams(location.search).get('embed') === '1' && window.parent !== window;
+const view = { visible: !EMBED };
+const toParent = (msg) => {
+  if (EMBED) try { window.parent.postMessage(msg, location.origin); } catch { /* nada */ }
+};
+// "a pessoa está olhando a conversa agora"
+const onScreen = () => document.visibilityState === 'visible' && view.visible;
+let lastUnreadSent = -1;
+function postUnread(n) {
+  if (n === lastUnreadSent) return;
+  lastUnreadSent = n;
+  toParent({ type: 'nos:unread', count: n });
+}
+function tellSwVisible() {
+  try { navigator.serviceWorker?.controller?.postMessage({ type: 'nos:visible', visible: onScreen() }); } catch { /* nada */ }
+}
+function setVisible(v) {
+  view.visible = !!v;
+  tellSwVisible();
+  if (view.visible) {
+    maybeMarkRead();
+    return;
+  }
+  // painel fechado: nada de som/vídeo do chat tocando por baixo do site
+  stopTypingLocal();
+  if (!audioEl.paused) audioEl.pause();
+  document.querySelectorAll('video').forEach((v) => { if (!v.paused) v.pause(); });
+}
+function closeEmbed() { toParent({ type: 'nos:close' }); }
+if (EMBED) {
+  document.documentElement.classList.add('embed');
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== window.parent) return;
+    if (e.data?.type === 'nos:visible') setVisible(e.data.visible);
+  });
+  document.querySelectorAll('[data-embed-close]').forEach((b) => { b.hidden = false; b.addEventListener('click', closeEmbed); });
+  // Esc (PC) fecha o painel quando não há nada aberto por cima da conversa
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || layers.length) return;
+    if (document.querySelector('.sheet:not([hidden]), .modal:not([hidden]), .overlay:not([hidden])')) return;
+    closeEmbed();
+  });
+}
 
 // ================= início =================
 // (boot() é chamado no fim do arquivo, depois de todas as constantes existirem)
@@ -82,6 +130,9 @@ async function boot() {
   if (!S.order.length) showSkeleton(true);
 
   connectSocket();
+  // a página mais recente já vem junto com o /me (uma ida e volta a menos)
+  latestReq = api(`/chat/messages?limit=${PAGE}`);
+  latestReq.catch(() => {});
 
   try {
     const me = await api('/chat/me');
@@ -122,6 +173,7 @@ async function afterMe() {
 }
 
 function showGate() {
+  postUnread(0);
   $('chat').hidden = true;
   $('gate').hidden = false;
   document.title = 'Nós 💛';
@@ -380,10 +432,13 @@ function upsert(sm, { live = true } = {}) {
 }
 
 // mescla a página mais recente (abertura e reconexão)
+let latestReq = null;
 async function syncLatest() {
   let r;
   try {
-    r = await api(`/chat/messages?limit=${PAGE}`);
+    const pending = latestReq;
+    latestReq = null;
+    r = await (pending || api(`/chat/messages?limit=${PAGE}`));
   } catch {
     return;
   }
@@ -465,6 +520,9 @@ function renderInitial(msgs, fromCache) {
   }
   showSkeleton(false);
   list().append(frag);
+  const imgs = list().querySelectorAll('img[loading="lazy"]');
+  const newest = imgs[imgs.length - 1];
+  if (newest) { newest.loading = 'eager'; newest.fetchPriority = 'high'; }
   rebuildDecor();
   hydrate(list());
   if (fromCache) S.hasMore = true;
@@ -502,7 +560,7 @@ function appendRow(cid) {
   S.order.push(cid);
   hydrate(row);
   showSkeleton(false);
-  if (isMine(m) || S.atBottom) scrollToBottom();
+  if (isMine(m) || S.atBottom) { scrollToBottom(); trimOld(); }
 }
 
 function insertSorted(cid) {
@@ -681,10 +739,11 @@ function mediaHtml(m, metaInside) {
   if (m.type === 'image') {
     inner = src ? `<img src="${src}" alt="" loading="lazy" decoding="async">` : '';
   } else {
-    inner = `<video src="${src}${L?.blobUrl ? '' : '#t=0.1'}" preload="metadata" muted playsinline ${m.mediaThumb ? `poster="${m.mediaThumb}"` : ''}></video>
+    inner = `<video src="${src}${L?.blobUrl ? '' : '#t=0.1'}" preload="${m.mediaThumb && !L?.blobUrl ? 'none' : 'metadata'}" muted playsinline ${m.mediaThumb ? `poster="${m.mediaThumb}"` : ''}></video>
       <div class="play">▶</div>${m.mediaDuration ? `<div class="dur">🎥 ${fmtDur(m.mediaDuration)}</div>` : ''}`;
   }
-  return `<div class="media" data-act="open" style="aspect-ratio:${ar}">${inner}${uploadOverlay(m)}${meta}</div>`;
+  const ph = m.mediaThumb && m.mediaThumb.startsWith('data:image/') ? `;background-image:url('${m.mediaThumb}')` : '';
+  return `<div class="media${ph ? ' has-ph' : ''}" data-act="open" style="aspect-ratio:${ar}${ph}">${inner}${uploadOverlay(m)}${meta}</div>`;
 }
 
 function uploadOverlay(m) {
@@ -735,6 +794,34 @@ function hydrate(root) {
   root.querySelectorAll('.loc-map:not([data-mounted])').forEach((el) => mapObserver.observe(el));
 }
 
+// no máximo ~MAX_ROWS bolhas no DOM: quando está no fim e a lista passou do
+// limite (de tanto rolar pra cima), solta as mais antigas; rolar pra cima de
+// novo busca da API como sempre.
+const MAX_ROWS = 200;
+function trimOld() {
+  if (S.order.length <= MAX_ROWS + PAGE || !S.atBottom) return;
+  const gone = S.order.slice(0, S.order.length - MAX_ROWS).filter((c) => !S.local.get(c)?.state);
+  if (!gone.length) return;
+  const goneSet = new Set(gone);
+  for (const c of gone) {
+    const m = S.byCid.get(c);
+    S.rows.get(c)?.remove();
+    S.rows.delete(c);
+    S.byCid.delete(c);
+    if (m?.id) S.idToCid.delete(m.id);
+  }
+  S.order = S.order.filter((c) => !goneSet.has(c));
+  S.oldestAt = null;
+  for (const c of S.order) {
+    const m = S.byCid.get(c);
+    if (m?.id && (!S.oldestAt || Date.parse(m.createdAt) < Date.parse(S.oldestAt))) S.oldestAt = m.createdAt;
+  }
+  S.hasMore = true;
+  $('history-end').hidden = true;
+  rebuildDecor();
+  scrollToBottom();
+}
+
 // ================= rolagem =================
 function scrollToBottom(smooth = false) {
   const sc = scroller();
@@ -748,7 +835,7 @@ function onScroll() {
   const was = S.atBottom;
   S.atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
   if (S.atBottom !== was) updateToBottom();
-  if (S.atBottom) maybeMarkRead();
+  if (S.atBottom) { maybeMarkRead(); trimOld(); }
   if (sc.scrollTop < 500) loadOlder();
 }
 
@@ -769,13 +856,14 @@ function updateToBottom() {
 function updateTitle() {
   const n = unreadCount();
   document.title = n ? `(${n}) Nós 💛` : 'Nós 💛';
+  postUnread(n);
   try { n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch { /* sem suporte */ }
   if (!S.atBottom) updateToBottom();
 }
 
 // marca como lido: aba visível + rolado até o fim
 function maybeMarkRead() {
-  if (document.visibilityState !== 'visible' || !S.atBottom || !S.socket?.connected) return;
+  if (!onScreen() || !S.atBottom || !S.socket?.connected) return;
   if (!$('viewer').hidden || !$('gallery').hidden || !$('live-map').hidden) return;
   let target = null;
   for (let i = S.order.length - 1; i >= 0; i--) {
@@ -1458,8 +1546,15 @@ async function ctxAction(act, m) {
       ]);
       if (!ok) return;
       if (!S.socket?.connected) return toast('Sem conexão agora — tenta de novo daqui a pouco');
+      const before = m.deletedAt;
+      m.deletedAt = new Date().toISOString();
+      repaint(m.clientId);
       S.socket.timeout(10000).emit('message:delete', { id: m.id }, (err, res) => {
-        if (err || !res?.ok) toast('Não deu pra apagar 😕');
+        if (err || !res?.ok) {
+          m.deletedAt = before;
+          repaint(m.clientId);
+          toast('Não deu pra apagar 😕');
+        }
       });
       break;
     }
@@ -1793,6 +1888,7 @@ function wireUi() {
   });
 
   document.addEventListener('visibilitychange', () => {
+    tellSwVisible();
     if (document.visibilityState === 'visible') {
       maybeMarkRead();
       if (S.socket && !S.socket.connected && navigator.onLine !== false) S.socket.connect();
