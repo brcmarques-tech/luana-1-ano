@@ -291,13 +291,13 @@ function mostrarDepois(vindoDoShow) {
   if (!audio.estadoMusica().id) tocarPlaylist(PLAYLIST_ESPERA.indexOf(MUSICA_VIRADA.id));
   checarVideo();
   montarBotaoApp();
-  montarNossaVirada();
   clearInterval(cartaTimer);
   atualizarCarta();
   cartaTimer = setInterval(atualizarCarta, 1000);
 }
 
-$('dp-fogos').addEventListener('click', () => {
+// (o botão "ver os fogos de novo" saiu da tela; fica o handler caso volte)
+$('dp-fogos')?.addEventListener('click', () => {
   clearInterval(cartaTimer);
   $('dp-video').pause();
   document.getElementById('dp-nossa-video')?.pause();
@@ -356,7 +356,8 @@ function montarBotaoApp() {
   a.textContent = 'abrir o nosso app 💛';
   a.style.textDecoration = 'none';
   a.addEventListener('click', () => { document.getElementById('dp-nossa-video')?.pause(); });
-  $('dp-fogos').before(a);
+  // logo abaixo do "mais um ano inteirinho pra gente"
+  document.querySelector('#tela-depois .depois-sub').after(a);
 }
 
 function atualizarCarta() {
