@@ -6,7 +6,7 @@
 //  - fontes do Google: network-first com fallback do cache
 //  - assets de mídia (audio/img) não cacheados aqui (servidos pela luana-api)
 
-const VERSION = 'v12';
+const VERSION = 'v13';
 const STATIC_CACHE = `luana-static-${VERSION}`;
 const RUNTIME_CACHE = `luana-runtime-${VERSION}`;
 
@@ -62,8 +62,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navegação (index.html) - sempre tenta network, fallback cache
+  // Navegação (index.html) - sempre tenta network, fallback cache.
+  // Só a raiz vira o "/index.html" do cache: /virada/ e outras páginas vão direto pra rede
   if (req.mode === 'navigate') {
+    if (url.pathname !== '/' && url.pathname !== '/index.html') return;
     event.respondWith(networkFirstNavigation(req));
     return;
   }
