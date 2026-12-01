@@ -27,6 +27,8 @@
 // então o voltar fecha as camadas da aba e depois volta pro Início, sem sair do
 // site; trocar de aba desfaz as entradas da aba anterior (sem mexer na tela dela).
 
+import { mudo, setMudo, aoMudar, pausarTudo, retomar } from './som.js';
+
 const ORIGIN = location.origin;
 // a galeria (Nossas fotos) fica no menu ⋮ da conversa, não é aba
 const TABS = ['inicio', 'conversa', 'livros'];
@@ -62,6 +64,25 @@ bar.setAttribute('aria-label', 'Seções');
 bar.innerHTML = TABS.map((t, i) => `<a href="${t === 'inicio' ? './' : '?aba=' + t}" class="app-tab" data-tab="${t}" style="--i:${i}">` +
   `<span class="app-tab-ico">${ICONS[t]}${t === 'conversa' ? '<span class="app-tab-badge" hidden></span>' : ''}</span>` +
   `<span class="app-tab-label">${LABELS[t]}</span></a>`).join('');
+// botão de som: sempre na barra, deixa o app todo mudo (site e abas)
+const SOM_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+const SOM_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>';
+const somBtn = document.createElement('button');
+somBtn.type = 'button';
+somBtn.className = 'app-tab app-som';
+somBtn.style.setProperty('--i', TABS.length);
+const pintaSom = () => {
+  const m = mudo();
+  somBtn.innerHTML = `<span class="app-tab-ico">${m ? SOM_OFF : SOM_ON}</span><span class="app-tab-label">${m ? 'Mudo' : 'Som'}</span>`;
+  somBtn.setAttribute('aria-pressed', String(m));
+  somBtn.setAttribute('aria-label', m ? 'Ligar o som do app' : 'Deixar o app sem som');
+  somBtn.classList.toggle('mudo', m);
+};
+pintaSom();
+somBtn.addEventListener('click', () => setMudo(!mudo()));
+aoMudar(pintaSom);
+bar.appendChild(somBtn);
+
 const layer = document.createElement('div');
 layer.id = 'app-frames';
 layer.className = 'app-frames';
@@ -73,6 +94,7 @@ const badge = links.conversa.querySelector('.app-tab-badge');
 const frames = {}; // aba -> iframe
 const depth = { conversa: 0, livros: 0, fotos: 0 };
 let cur = 'inicio';
+let pausadosNoInicio = [];
 let kbMsg = false; // teclado avisado pelo iframe
 let kbOffT = null;
 let pausedSunday = null;
@@ -183,6 +205,9 @@ function show(tab) {
   clearTimeout(kbOffT);
   kbMsg = false;
   if (tab === 'inicio') resumeSunday(); else pauseSunday();
+  // música do site só no Início: pausa ao sair, continua ao voltar
+  if (prev === 'inicio') pausadosNoInicio = pausarTudo();
+  else if (tab === 'inicio') { retomar(pausadosNoInicio); pausadosNoInicio = []; }
   updateBar();
   if (prev !== 'inicio') tell(prev);
   if (tab !== 'inicio') {
