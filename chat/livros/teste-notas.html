@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a0a2e" />
+  <title>Notas · teste (mock)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/chat.css" />
+  <link rel="stylesheet" href="css/notas.css" />
+  <style>
+    /* só para esta página de teste: o chat.css trava o scroll do body */
+    html, body { overflow: auto; height: auto; min-height: 100%; overscroll-behavior: auto; }
+    .tp-top { position: sticky; top: 0; z-index: 50; display: flex; gap: 6px; align-items: center; padding: 10px 12px; background: rgba(42, 20, 72, .96); backdrop-filter: blur(8px); }
+    .tp-top h1 { font-family: 'Caveat', cursive; color: var(--yellow); margin: 0 auto 0 0; font-size: 28px; }
+    .tp-tab { border: 0; border-radius: 999px; padding: 7px 14px; background: rgba(255,255,255,.08); color: var(--text-soft); font-weight: 700; }
+    .tp-tab.on { background: var(--pink); color: #fff; }
+    .tp-main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
+    .tp-book { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+    .tp-book img { width: 54px; height: 80px; border-radius: 6px; object-fit: cover; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+    .tp-book h2 { font-family: 'Caveat', cursive; font-size: 30px; margin: 0; line-height: 1; }
+    .tp-book p { margin: 4px 0 0; color: var(--text-soft); font-size: 14px; }
+    .tp-books { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; }
+    .tp-books button { flex: none; border: 0; border-radius: 10px; padding: 5px 10px; background: rgba(255,255,255,.07); color: var(--text-soft); font-size: 13px; }
+    .tp-books button.on { background: rgba(255,217,61,.2); color: var(--yellow); }
+    #juntos { margin-bottom: 14px; }
+    #toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 2000; background: #ffd93d; color: #1a0a2e; font-weight: 700; padding: 10px 16px; border-radius: 12px; max-width: calc(100vw - 24px); box-shadow: 0 6px 20px rgba(0,0,0,.4); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header class="tp-top">
+    <h1>Nós 💛 livros</h1>
+    <button class="tp-tab" data-tab="livro">Livro</button>
+    <button class="tp-tab" data-tab="feed">Notas</button>
+  </header>
+  <main class="tp-main">
+    <section id="v-livro">
+      <div class="tp-books" id="books"></div>
+      <div class="tp-book" id="bookhead"></div>
+      <div id="juntos"></div>
+      <div id="notas"></div>
+    </section>
+    <section id="v-feed" hidden><div id="feed"></div></section>
+  </main>
+  <div id="toast" hidden></div>
+  <script type="module">
+    import { createMock } from './js/mock-notas.js';
+    import { mountNotas } from './js/notas.js';
+    import { mountFeed } from './js/feed.js';
+    import { mountJuntos } from './js/juntos.js';
+
+    const params = new URLSearchParams(location.search);
+    if (params.has('limpar')) Object.keys(localStorage).filter((k) => k.startsWith('nos.livros.')).forEach((k) => localStorage.removeItem(k));
+    const mock = createMock({ me: params.get('me') || 'bruno', latency: Number(params.get('lat') || 600), fakeUpload: !params.has('realupload') });
+    window.__mock = mock;
+    let tt;
+    const toast = (msg) => { const el = document.getElementById('toast'); el.textContent = msg; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => (el.hidden = true), 3500); window.__toasts = [...(window.__toasts || []), msg]; };
+    const base = { ...mock.ctx, toast };
+
+    let mounted = [];
+    const unmount = () => { mounted.forEach((m) => m.destroy()); mounted = []; };
+
+    function showBook(id) {
+      unmount();
+      const book = mock.books.find((b) => b.id === id) || mock.books[0];
+      const ent = mock.entries[book.id];
+      document.getElementById('books').innerHTML = mock.books.map((b) => `<button data-b="${b.id}" class="${b.id === book.id ? 'on' : ''}">${b.title}</button>`).join('');
+      document.getElementById('bookhead').innerHTML = `${book.coverUrl ? `<img src="${book.coverUrl}" alt="">` : ''}<div><h2>${book.title}</h2><p>${book.authors.join(', ')} · ${book.pages} pág.</p></div>`;
+      const ctx = { ...base, bookId: book.id, book, entries: ent };
+      window.__ctx = ctx;
+      mounted.push(mountJuntos(document.getElementById('juntos'), ctx));
+      mounted.push(window.__notas = mountNotas(document.getElementById('notas'), ctx));
+    }
+    function route() {
+      const h = location.hash || '#/livro/b1';
+      const tab = h.startsWith('#/notas') ? 'feed' : 'livro';
+      document.querySelectorAll('.tp-tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+      document.getElementById('v-livro').hidden = tab !== 'livro';
+      document.getElementById('v-feed').hidden = tab !== 'feed';
+      if (tab === 'feed') { unmount(); mounted.push(window.__feed = mountFeed(document.getElementById('feed'), base)); }
+      else showBook(h.split('/')[2] || 'b1');
+      scrollTo(0, 0);
+    }
+    document.querySelector('.tp-top').onclick = (e) => { const t = e.target.closest('[data-tab]'); if (t) location.hash = t.dataset.tab === 'feed' ? '#/notas' : '#/livro/b1'; };
+    document.getElementById('books').onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) location.hash = '#/livro/' + b.dataset.b; };
+    addEventListener('hashchange', route);
+    route();
+  </script>
+</body>
+</html>
