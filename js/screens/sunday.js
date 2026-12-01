@@ -92,7 +92,8 @@ export const holdUntilSunday = async () => {
       if (!released) goToSong(songIdx + 1);
     });
 
-    const unlockEvents = ['pointerdown', 'keydown', 'touchstart'];
+    // no celular o gesto que libera som é o dedo soltando (touchend/click)
+    const unlockEvents = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
     const stopUnlock = () => unlockEvents.forEach((ev) => document.removeEventListener(ev, startSong));
     const startSong = (e) => {
       if (released) return;

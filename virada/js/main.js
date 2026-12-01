@@ -78,7 +78,8 @@ function textoPortao() {
 }
 
 // qualquer toque destrava o áudio (navegador exige gesto)
-['pointerdown', 'keydown', 'touchstart'].forEach((ev) =>
+// no celular só vale como gesto quando o dedo solta (touchend/click); pointerdown é pro mouse
+['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach((ev) =>
   document.addEventListener(ev, () => audio.destravar(), { passive: true }));
 
 $('portao-entrar').addEventListener('click', () => {
