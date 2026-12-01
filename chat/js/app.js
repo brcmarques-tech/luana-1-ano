@@ -100,9 +100,8 @@ function pauseAllMedia() {
 if (EMBED) {
   document.documentElement.classList.add('embed');
   if (FOTOS) document.documentElement.classList.add('fotos-view');
-  // Livros e Fotos viraram abas da barra
+  // Livros virou aba da barra (Nossas fotos continua no menu ⋮)
   $('btn-books').hidden = true;
-  document.querySelector('[data-menu="photos"]').hidden = true;
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     if (e.data?.type === 'nos:visible') setVisible(e.data.visible);

@@ -1,4 +1,4 @@
-// Casca do app: barra de abas embaixo — Início · Conversa · Livros · Fotos.
+// Casca do app: barra de abas embaixo — Início · Conversa · Livros.
 //
 // Só é baixado a partir do lançamento (js/abas.js + js/lancamento.js): antes
 // disso o site fica exatamente como era. iniciar() monta a barra e liga tudo.
@@ -28,7 +28,8 @@
 // site; trocar de aba desfaz as entradas da aba anterior (sem mexer na tela dela).
 
 const ORIGIN = location.origin;
-const TABS = ['inicio', 'conversa', 'livros', 'fotos'];
+// a galeria (Nossas fotos) fica no menu ⋮ da conversa, não é aba
+const TABS = ['inicio', 'conversa', 'livros'];
 const URLS = {
   conversa: 'chat/?embed=1',
   livros: 'chat/livros/?embed=1',
@@ -348,7 +349,7 @@ const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 300));
 const preload = () => {
   idle(() => {
     const c = mount('conversa');
-    const rest = () => idle(() => { mount('livros'); idle(() => mount('fotos'), { timeout: 3000 }); }, { timeout: 3000 });
+    const rest = () => idle(() => mount('livros'), { timeout: 3000 });
     if (c.dataset.loaded) rest();
     else c.addEventListener('load', rest, { once: true });
   }, { timeout: 2000 });
