@@ -38,6 +38,12 @@
   </section>
 
   <div id="timer-pill" class="timer-pill" hidden></div>
+  <script>
+    // aberto de dentro do painel do site (?embed=1): os links de volta continuam no painel
+    if (new URLSearchParams(location.search).get('embed') === '1') {
+      document.querySelectorAll('a[href="../"]').forEach((a) => { a.href = '../?embed=1'; });
+    }
+  </script>
 
   <nav class="tabbar" id="tabbar" aria-label="Seções">
     <a href="#/estante" data-tab="estante"><span aria-hidden="true">📚</span>Estante</a>

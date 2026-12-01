@@ -89,6 +89,8 @@ function setVisible(v) {
 function closeEmbed() { toParent({ type: 'nos:close' }); }
 if (EMBED) {
   document.documentElement.classList.add('embed');
+  // livros abre dentro do mesmo painel e volta pra ele
+  $('btn-books').href = 'livros/?embed=1';
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     if (e.data?.type === 'nos:visible') setVisible(e.data.visible);
