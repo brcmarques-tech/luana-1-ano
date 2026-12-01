@@ -3,10 +3,15 @@
 // - NUNCA cacheia a API (outra origem) nem socket.io
 // - push: notificação só se não houver janela do chat visível
 
-const VERSION = 'nos-chat-v1';
+const VERSION = 'nos-chat-v3';
 const SCOPE = new URL(self.registration.scope);
 const SCOPE_PATH = SCOPE.pathname; // ex.: /chat/
 const INDEX = new URL('./', SCOPE).href;
+// módulo de livros (/chat/livros/) tem o próprio index.html
+const LIVROS_PATH = SCOPE_PATH + 'livros/';
+const LIVROS_INDEX = new URL('livros/', SCOPE).href;
+// janela "do chat" = dentro de /chat/ mas fora de /chat/livros/
+const isChatUrl = (u) => { const p = new URL(u).pathname; return p.startsWith(SCOPE_PATH) && !p.startsWith(LIVROS_PATH); };
 
 const SHELL = [
   './',
@@ -19,8 +24,9 @@ const SHELL = [
   './js/map.js',
   './js/push.js',
   './manifest.webmanifest',
-  '../assets/img/card-bruno.jpg',
-  '../assets/img/card-luana.jpg',
+  '../assets/img/avatar-bruno.jpg',
+  '../assets/img/avatar-luana.jpg',
+  '../assets/img/balloons/balloon-12.jpg',
   '../assets/icons/icon-192.png',
 ].map((p) => new URL(p, SCOPE).href);
 
@@ -50,7 +56,9 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     if (!url.pathname.startsWith(SCOPE_PATH)) return;
-    event.respondWith(swr(event, req, INDEX));
+    // cada app com o seu shell; os arquivos de livros entram no cache em tempo de uso (SWR)
+    const key = url.pathname.startsWith(LIVROS_PATH) ? LIVROS_INDEX : INDEX;
+    event.respondWith(swr(event, req, key));
     return;
   }
   if (url.pathname.startsWith(SCOPE_PATH) || url.pathname.startsWith('/assets/')) {
@@ -73,6 +81,16 @@ async function swr(event, req, key) {
   return res || new Response('offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
+// ===== chat embutido no site (iframe) =====
+// O iframe fica montado escondido no site; o painel avisa aqui se está à vista.
+// Sem aviso (ou SW reiniciado) = escondido → a notificação aparece.
+const embedVisible = new Map(); // clientId -> boolean
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'nos:visible' && event.source?.id) {
+    embedVisible.set(event.source.id, !!event.data.visible);
+  }
+});
+
 // ===== push =====
 
 self.addEventListener('push', (event) => {
@@ -84,7 +102,11 @@ self.addEventListener('push', (event) => {
   }
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const visible = wins.some((c) => c.visibilityState === 'visible' && new URL(c.url).pathname.startsWith(SCOPE_PATH));
+    const visible = wins.some((c) => {
+      if (c.visibilityState !== 'visible' || !isChatUrl(c.url)) return false;
+      // dentro do site (iframe): só conta se o painel do chat estiver aberto
+      return c.frameType === 'nested' ? embedVisible.get(c.id) === true : true;
+    });
     if (visible) return; // a pessoa já está olhando a conversa
     await self.registration.showNotification(data.title || 'Nós 💛', {
       body: data.body || 'Nova mensagem 💛',
@@ -101,8 +123,16 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const chat = wins.find((c) => new URL(c.url).pathname.startsWith(SCOPE_PATH));
+    const chat = wins.find((c) => c.frameType !== 'nested' && isChatUrl(c.url));
     if (chat) return chat.focus();
+    // chat embutido no site: foca o site e pede pra abrir o painel
+    if (wins.some((c) => c.frameType === 'nested' && isChatUrl(c.url))) {
+      const site = wins.find((c) => c.frameType === 'top-level' && !new URL(c.url).pathname.startsWith(SCOPE_PATH));
+      if (site) {
+        site.postMessage({ type: 'nos:open' });
+        return site.focus();
+      }
+    }
     return self.clients.openWindow(INDEX);
   })());
 });
