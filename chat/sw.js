@@ -3,7 +3,7 @@
 // - NUNCA cacheia a API (outra origem) nem socket.io
 // - push: notificação só se não houver janela do chat visível
 
-const VERSION = 'nos-chat-v3';
+const VERSION = 'nos-chat-v4';
 const SCOPE = new URL(self.registration.scope);
 const SCOPE_PATH = SCOPE.pathname; // ex.: /chat/
 const INDEX = new URL('./', SCOPE).href;
@@ -23,6 +23,7 @@ const SHELL = [
   './js/media.js',
   './js/map.js',
   './js/push.js',
+  '../js/lancamento.js', // hora do lançamento (compartilhado com o site)
   './manifest.webmanifest',
   '../assets/img/avatar-bruno.jpg',
   '../assets/img/avatar-luana.jpg',
@@ -61,7 +62,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(swr(event, req, key));
     return;
   }
-  if (url.pathname.startsWith(SCOPE_PATH) || url.pathname.startsWith('/assets/')) {
+  if (url.pathname.startsWith(SCOPE_PATH) || url.pathname.startsWith('/assets/') || url.pathname === '/js/lancamento.js') {
     event.respondWith(swr(event, req));
   }
 });
@@ -123,16 +124,15 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // site aberto (app com a barra de abas): foca e pede a aba Conversa
+    const site = wins.find((c) => c.frameType !== 'nested' && !new URL(c.url).pathname.startsWith(SCOPE_PATH));
+    if (site) {
+      site.postMessage({ type: 'nos:tab', tab: 'conversa' });
+      return site.focus();
+    }
+    // chat aberto sozinho (/chat/ instalado como app)
     const chat = wins.find((c) => c.frameType !== 'nested' && isChatUrl(c.url));
     if (chat) return chat.focus();
-    // chat embutido no site: foca o site e pede pra abrir o painel
-    if (wins.some((c) => c.frameType === 'nested' && isChatUrl(c.url))) {
-      const site = wins.find((c) => c.frameType === 'top-level' && !new URL(c.url).pathname.startsWith(SCOPE_PATH));
-      if (site) {
-        site.postMessage({ type: 'nos:open' });
-        return site.focus();
-      }
-    }
-    return self.clients.openWindow(INDEX);
+    return self.clients.openWindow(new URL('/?aba=conversa', self.location.origin).href);
   })());
 });

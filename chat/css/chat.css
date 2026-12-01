@@ -565,6 +565,9 @@ a { color: var(--yellow); }
 
 /* ===== modo embutido no site (iframe ?embed=1) ===== */
 .embed-close { font-size: 24px; margin-left: -6px; margin-right: -4px; }
-.embed .topbar { padding-left: 4px; }
+/* (embutido como aba do app o ← fica escondido: o topo mantém o recuo normal) */
 .gate { position: relative; }
 .gate-close { position: absolute; top: calc(8px + var(--safe-top)); left: 8px; }
+/* aba Fotos do app (?embed=1&view=fotos): a galeria é a página inteira */
+.fotos-view .gallery .ov-head { min-height: 52px; }
+.fotos-view .gallery .ov-title { padding-left: 8px; font-size: 30px; color: var(--yellow); }

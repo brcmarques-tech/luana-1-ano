@@ -58,7 +58,7 @@ body {
 #app {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: calc(100dvh - var(--tabbar-h, 0px));
   max-width: 480px;
   margin: 0 auto;
   overflow: hidden;
@@ -1380,7 +1380,7 @@ body.screen-loading .hud {
 
 .egg-toast {
   position: fixed;
-  bottom: max(env(safe-area-inset-bottom, 24px), 24px);
+  bottom: calc(max(env(safe-area-inset-bottom, 24px), 24px) + var(--tabbar-h, 0px));
   left: 50%;
   transform: translateX(-50%) translateY(20px);
   background: var(--bg-soft);
@@ -1625,7 +1625,7 @@ body.screen-loading .hud {
 
 .pet-layer {
   position: fixed;
-  bottom: 0;
+  bottom: var(--tabbar-h, 0px);
   left: 0;
   right: 0;
   height: 80px;
@@ -2767,7 +2767,7 @@ body.screen-loading .hud {
 .btn-keyboard {
   display: none;
   position: fixed;
-  bottom: max(env(safe-area-inset-bottom, 18px), 18px);
+  bottom: calc(max(env(safe-area-inset-bottom, 18px), 18px) + var(--tabbar-h, 0px));
   left: 50%;
   transform: translateX(-50%);
   width: 46px;
@@ -3583,7 +3583,7 @@ body.keyboard-open .screen.active {
 
 .puzzle-milestone-toast {
   position: fixed;
-  bottom: 80px;
+  bottom: calc(80px + var(--tabbar-h, 0px));
   left: 50%;
   transform: translateX(-50%) translateY(12px);
   background: rgba(26, 10, 46, 0.95);
@@ -4667,7 +4667,7 @@ body.skull-mode .screen.active {
 
 .skull-message {
   position: fixed;
-  bottom: 100px;
+  bottom: calc(100px + var(--tabbar-h, 0px));
   left: 50%;
   transform: translateX(-50%) scale(0.8);
   text-align: center;
@@ -4720,7 +4720,7 @@ body:not(:has(#screen-gate.active)):not(:has(#screen-final.active)) .btn-sky {
 
 .btn-back-global {
   position: fixed;
-  bottom: max(env(safe-area-inset-bottom, 16px), 16px);
+  bottom: calc(max(env(safe-area-inset-bottom, 16px), 16px) + var(--tabbar-h, 0px));
   left: 14px;
   display: flex;
   align-items: center;
@@ -5254,7 +5254,7 @@ body:has(#screen-constellation.active) .pet--dead {
 /* botão flutuante do baralho */
 .btn-deck {
   position: fixed;
-  bottom: max(env(safe-area-inset-bottom, 14px), 14px);
+  bottom: calc(max(env(safe-area-inset-bottom, 14px), 14px) + var(--tabbar-h, 0px));
   right: 14px;
   width: 48px;
   height: 48px;
@@ -5876,3 +5876,4 @@ body:has(#screen-sunday.active) .mobile-keyboard { display: none; }
   color: var(--text-soft);
   text-align: center;
 }
+

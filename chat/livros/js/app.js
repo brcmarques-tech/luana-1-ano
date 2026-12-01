@@ -6,10 +6,18 @@ import * as St from './store.js';
 import { avatarHtml } from './ui.js';
 import * as estante from './estante.js';
 import { initTimer } from './timer.js';
+import { liberado } from '../../../js/lancamento.js';
 
 const T0 = performance.now();
 const params = new URLSearchParams(location.search);
 const MOCK = params.get('mock') === '1';
+// aba Livros do app do site: o histórico é do site (ver js/app-tabs.js). As
+// telas não empilham entradas no navegador; a pilha fica aqui e o site só sabe
+// a profundidade (nos:depth) e manda voltar (nos:pop).
+const EMBED = params.get('embed') === '1' && window.parent !== window;
+const stack = [location.hash || '#/estante'];
+const toParent = (msg) => { try { window.parent.postMessage(msg, location.origin); } catch { /* nada */ } };
+const tellDepth = () => toParent({ type: 'nos:depth', depth: stack.length - 1 });
 
 const TITLES = { estante: 'Nossa estante', buscar: 'Buscar livros', livro: 'Livro', notas: 'Anotações', stats: 'Nosso ano' };
 const LOADERS = {
@@ -25,8 +33,57 @@ let cur = null; // { hash, inst, cleanup }
 let navSeq = 0;
 
 export function navigate(hash) {
-  if (location.hash === hash) route();
-  else location.hash = hash;
+  if (location.hash === hash) { route(); return; }
+  if (!EMBED) { location.hash = hash; return; }
+  stack.push(hash);
+  location.replace(hash);
+  tellDepth();
+}
+
+// troca de seção (Estante·Buscar·Notas·Stats): começa uma pilha nova
+function switchSection(hash) {
+  if (location.hash === hash && stack.length === 1) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const was = stack.length;
+  stack.length = 0;
+  stack.push(hash);
+  if (location.hash === hash) route(); else location.replace(hash);
+  if (was !== 1) tellDepth();
+}
+
+function popTo(depth) {
+  const n = Math.max(0, depth);
+  if (n >= stack.length - 1) return;
+  stack.length = n + 1;
+  location.replace(stack[n]);
+}
+
+function wireEmbed() {
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const href = a.getAttribute('href');
+    if (href.startsWith('#/')) {
+      e.preventDefault();
+      if (a.closest('#tabbar')) switchSection(href); else navigate(href);
+    } else if (href === '../' || href.startsWith('../?')) {
+      // "Ir para o chat": é a aba Conversa
+      e.preventDefault();
+      toParent({ type: 'nos:tab', tab: 'conversa' });
+    }
+  });
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== window.parent) return;
+    if (e.data?.type === 'nos:pop') popTo(e.data.depth | 0);
+  });
+  // Esc (PC): volta uma tela; na raiz, volta ao Início do site
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !$('modal').hidden) return;
+    if (stack.length > 1) { popTo(stack.length - 2); tellDepth(); } else toParent({ type: 'nos:home' });
+  });
+  // teclado do celular: a barra de abas do site some enquanto um campo está focado
+  const isField = (el) => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['file', 'button', 'submit', 'checkbox', 'radio', 'range'].includes(el.type)));
+  addEventListener('focusin', (e) => { if (isField(e.target)) toParent({ type: 'nos:keyboard', open: true }); });
+  addEventListener('focusout', (e) => { if (isField(e.target)) toParent({ type: 'nos:keyboard', open: false }); });
 }
 
 function parse(hash) {
@@ -122,6 +179,12 @@ function paintMe() {
 }
 
 async function boot() {
+  // antes do lançamento quem abre direto volta pro site (embutido, o site já conferiu)
+  if (!EMBED && !MOCK) {
+    if (!(await liberado())) { location.replace('/'); return; }
+  }
+  document.documentElement.style.visibility = '';
+  if (EMBED) wireEmbed();
   let token = readToken();
   let mock = null;
   if (MOCK) {
@@ -152,7 +215,10 @@ async function boot() {
   St.on((ev) => { if (ev.kind === 'me') paintMe(); });
   // id temporário virou real: corrige a URL de quem está na página do livro
   St.on((ev) => {
-    if (ev.kind === 'swap' && location.hash === '#/livro/' + ev.from) history.replaceState(null, '', '#/livro/' + ev.to);
+    if (ev.kind === 'swap' && location.hash === '#/livro/' + ev.from) {
+      history.replaceState(null, '', '#/livro/' + ev.to);
+      stack[stack.length - 1] = '#/livro/' + ev.to;
+    }
   });
 
   initTimer({ navigate });

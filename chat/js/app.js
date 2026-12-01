@@ -8,6 +8,7 @@ import {
 import { classify, rejectReason, prepareImage, prepareVideo, uploadXHR, pickAudioMime } from './media.js';
 import { mountStaticMap, createLiveMap } from './map.js';
 import * as Push from './push.js';
+import { liberado } from '../../js/lancamento.js';
 
 // ================= estado =================
 const S = {
@@ -46,7 +47,7 @@ const isMine = (m) => m.author === S.me;
 const avatars = { bruno: null, luana: null };
 const avatarOf = (id) =>
   avatars[id] && S.token
-    ? `${API_URL}/chat/avatar/${id}?k=${encodeURIComponent(S.token)}&v=${avatars[id]}`
+    ? `${API_URL}/chat/avatar/${id}?k=${encodeURIComponent(S.token)}&v=${encodeURIComponent(avatars[id])}`
     : `../assets/img/avatar-${id === 'luana' ? 'luana' : 'bruno'}.jpg`;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const nameOf = (id) => (id === S.me ? 'Você' : S.other.name || cap(id));
@@ -54,11 +55,15 @@ const limitUpload = makeLimiter(2);
 const audioEl = new Audio();
 let liveMap = null;
 
-// ================= modo embutido (iframe dentro do site da Luana) =================
-// ?embed=1 dentro de um iframe da mesma origem: o site mostra/esconde o painel e
-// avisa por postMessage se o chat está à vista. Escondido, o chat continua
-// conectado (mensagens chegam, badge atualiza), mas não marca nada como lido.
+// ================= modo embutido (aba dentro do app do site) =================
+// ?embed=1 dentro de um iframe da mesma origem: a barra de abas do site
+// (js/app-tabs.js) mostra/esconde a aba e avisa por postMessage se ela está à
+// vista. Escondido, o chat continua conectado (mensagens chegam, badge
+// atualiza), mas não marca nada como lido. A navegação é pela barra: sem ← e
+// sem 📚; o histórico (camadas abertas) é do site — ver pushLayer().
+// &view=fotos: a aba Fotos — só a galeria, lida da API, sem socket.
 const EMBED = new URLSearchParams(location.search).get('embed') === '1' && window.parent !== window;
+const FOTOS = EMBED && new URLSearchParams(location.search).get('view') === 'fotos';
 const view = { visible: !EMBED };
 const toParent = (msg) => {
   if (EMBED) try { window.parent.postMessage(msg, location.origin); } catch { /* nada */ }
@@ -76,32 +81,44 @@ function tellSwVisible() {
 }
 function setVisible(v) {
   view.visible = !!v;
+  if (FOTOS) { if (view.visible) fotosRefresh(); else pauseAllMedia(); return; }
   tellSwVisible();
   if (view.visible) {
     maybeMarkRead();
     return;
   }
-  // painel fechado: nada de som/vídeo do chat tocando por baixo do site
+  // aba escondida: nada de som/vídeo do chat tocando por baixo do site
   stopTypingLocal();
+  pauseAllMedia();
+}
+function pauseAllMedia() {
   if (!audioEl.paused) audioEl.pause();
   document.querySelectorAll('video').forEach((v) => { if (!v.paused) v.pause(); });
+  // campo focado numa aba escondida deixaria o teclado aberto
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
 }
-function closeEmbed() { toParent({ type: 'nos:close' }); }
 if (EMBED) {
   document.documentElement.classList.add('embed');
-  // livros abre dentro do mesmo painel e volta pra ele
-  $('btn-books').href = 'livros/?embed=1';
+  if (FOTOS) document.documentElement.classList.add('fotos-view');
+  // Livros e Fotos viraram abas da barra
+  $('btn-books').hidden = true;
+  document.querySelector('[data-menu="photos"]').hidden = true;
   addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     if (e.data?.type === 'nos:visible') setVisible(e.data.visible);
+    else if (e.data?.type === 'nos:pop') popLayersTo(e.data.depth | 0);
   });
-  document.querySelectorAll('[data-embed-close]').forEach((b) => { b.hidden = false; b.addEventListener('click', closeEmbed); });
-  // Esc (PC) fecha o painel quando não há nada aberto por cima da conversa
+  // Esc (PC) volta ao Início quando não há nada aberto por cima
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || layers.length) return;
-    if (document.querySelector('.sheet:not([hidden]), .modal:not([hidden]), .overlay:not([hidden])')) return;
-    closeEmbed();
+    if (e.key !== 'Escape') return;
+    if (layers.length) { closeTop(); return; }
+    if (document.querySelector('.sheet:not([hidden]), .modal:not([hidden])')) return;
+    toParent({ type: 'nos:home' });
   });
+  // teclado do celular: a barra de abas some enquanto um campo está focado
+  const isField = (el) => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['file', 'button', 'submit', 'checkbox', 'radio', 'range'].includes(el.type)));
+  addEventListener('focusin', (e) => { if (isField(e.target)) toParent({ type: 'nos:keyboard', open: true }); });
+  addEventListener('focusout', (e) => { if (isField(e.target)) toParent({ type: 'nos:keyboard', open: false }); });
 }
 
 // ================= início =================
@@ -317,6 +334,7 @@ async function connectSocket() {
 
   s.on('message:new', (m) => upsert(m));
   s.on('message:status', onStatus);
+  s.on('message:failed', onFailed);
   s.on('profile', (p) => {
     avatars[p.user] = p.avatarVersion;
     if (p.user === S.other.id) $('other-avatar').src = avatarOf(p.user);
@@ -622,6 +640,9 @@ function paintRow(row, m) {
   const hasReact = m.reactions && Object.values(m.reactions).some(Boolean) && !m.deletedAt;
   row.className = 'row' + (isMine(m) ? ' mine' : '') + (first ? ' first' : '') + (hasReact ? ' has-react' : '');
   row.innerHTML = `<span class="swipe-icon">↩️</span>${bubbleHtml(m)}`;
+  // miniatura borrada de fundo: pelo style do elemento, nunca montando CSS em string
+  const ph = row.querySelector('.media.has-ph');
+  if (ph) ph.style.backgroundImage = 'url(' + JSON.stringify(m.mediaThumb) + ')';
 }
 
 function repaint(cid) {
@@ -695,7 +716,7 @@ function bubbleHtml(m) {
     return `<div class="bubble deleted"><div class="text">🚫 mensagem apagada${spacer(m)}</div>${metaHtml(m)}</div>`;
   }
   const react = m.reactions ? Object.values(m.reactions).filter(Boolean) : [];
-  const reactHtml = react.length ? `<div class="reactions" data-act="react-info">${react.join('')}</div>` : '';
+  const reactHtml = react.length ? `<div class="reactions" data-act="react-info">${react.map((r) => esc(r)).join('')}</div>` : '';
   const quote = quoteHtml(m);
   let body;
   let cls = '';
@@ -733,19 +754,20 @@ function mediaHtml(m, metaInside) {
   const meta = metaInside ? metaHtml(m, ' on-media') : '';
   if (isExpired(m)) {
     return `<div class="media expired" style="aspect-ratio:${ar}">
-      ${m.mediaThumb ? `<img class="thumb-blur" src="${m.mediaThumb}" alt="">` : ''}
+      ${m.mediaThumb ? `<img class="thumb-blur" src="${esc(m.mediaThumb)}" alt="">` : ''}
       <div class="expired-label">${m.type === 'video' ? '🎥 vídeo expirou' : '📷 foto expirou'}</div>${meta}</div>`;
   }
   const src = L?.blobUrl || (m.id ? mediaUrl(m.id) : m.mediaThumb || '');
   let inner;
   if (m.type === 'image') {
-    inner = src ? `<img src="${src}" alt="" loading="lazy" decoding="async">` : '';
+    inner = src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : '';
   } else {
-    inner = `<video src="${src}${L?.blobUrl ? '' : '#t=0.1'}" preload="${m.mediaThumb && !L?.blobUrl ? 'none' : 'metadata'}" muted playsinline ${m.mediaThumb ? `poster="${m.mediaThumb}"` : ''}></video>
+    inner = `<video src="${esc(src)}${L?.blobUrl ? '' : '#t=0.1'}" preload="${m.mediaThumb && !L?.blobUrl ? 'none' : 'metadata'}" muted playsinline ${m.mediaThumb ? `poster="${esc(m.mediaThumb)}"` : ''}></video>
       <div class="play">▶</div>${m.mediaDuration ? `<div class="dur">🎥 ${fmtDur(m.mediaDuration)}</div>` : ''}`;
   }
-  const ph = m.mediaThumb && m.mediaThumb.startsWith('data:image/') ? `;background-image:url('${m.mediaThumb}')` : '';
-  return `<div class="media${ph ? ' has-ph' : ''}" data-act="open" style="aspect-ratio:${ar}${ph}">${inner}${uploadOverlay(m)}${meta}</div>`;
+  // a miniatura de fundo entra pelo paintRow() (el.style), não aqui
+  const ph = typeof m.mediaThumb === 'string' && m.mediaThumb.startsWith('data:image/');
+  return `<div class="media${ph ? ' has-ph' : ''}" data-act="open" style="aspect-ratio:${ar}">${inner}${uploadOverlay(m)}${meta}</div>`;
 }
 
 function uploadOverlay(m) {
@@ -763,7 +785,7 @@ function expBadgeHtml(m) {
   const info = expiryInfo(m.mediaExpiresAt);
   if (!info || info.expired) return '';
   return `<div class="exp-badge${info.urgent ? ' urgent' : ''}" data-exp="${esc(m.mediaExpiresAt)}">
-    <span class="when">${info.text}</span> · <a class="dl" data-act="dl" href="${mediaUrl(m.id, true)}" download>⬇ baixar</a></div>`;
+    <span class="when">${info.text}</span> · <a class="dl" data-act="dl" href="${esc(mediaUrl(m.id, true))}" download>⬇ baixar</a></div>`;
 }
 
 function audioHtml(m) {
@@ -778,8 +800,10 @@ function audioHtml(m) {
 }
 
 function locHtml(m) {
-  const q = `${m.lat},${m.lng}`;
-  return `<div class="loc"><div class="loc-map" data-act="maps" data-lat="${m.lat}" data-lng="${m.lng}"></div>
+  const lat = Number(m.lat);
+  const lng = Number(m.lng);
+  const q = `${lat},${lng}`;
+  return `<div class="loc"><div class="loc-map" data-act="maps" data-lat="${lat}" data-lng="${lng}"></div>
     <a class="loc-open" href="https://www.google.com/maps?q=${q}" target="_blank" rel="noopener">📍 Abrir no Maps</a></div>`;
 }
 
@@ -1197,10 +1221,43 @@ function waitOnline() {
   return new Promise((r) => addEventListener('online', r, { once: true }));
 }
 
+// o servidor confirmou mas não conseguiu gravar: a bolha vira "falha no envio"
+// e o "tocar para tentar de novo" reenvia como mensagem NOVA (clientId novo)
+function onFailed({ clientId, id } = {}) {
+  const cid = clientId && S.byCid.has(clientId) ? clientId : id ? S.idToCid.get(id) : null;
+  if (!cid) return;
+  const m = S.byCid.get(cid);
+  const L = S.local.get(cid) || {};
+  L.state = 'failed';
+  L.error = L.error || 'não foi gravada';
+  L.resendNew = true;
+  if (!L.payload && m && (m.type === 'text' || m.type === 'location')) {
+    L.payload = { clientId: cid, type: m.type, text: m.text || undefined, replyToId: m.replyToId || null, lat: m.lat ?? undefined, lng: m.lng ?? undefined };
+  }
+  S.local.set(cid, L);
+  removeFromOutbox(cid);
+  repaint(cid);
+}
+
 function retry(cid) {
   const L = S.local.get(cid);
   const m = S.byCid.get(cid);
   if (!L || !m) return;
+  if (L.resendNew) {
+    if (!L.payload) { toast('Não dá pra reenviar esta — mande de novo 😕'); return; }
+    const { createdAt, ...p } = L.payload;
+    // a bolha antiga sai e a nova entra no fim, como mensagem nova
+    S.local.delete(cid);
+    S.byCid.delete(cid);
+    if (m.id) S.idToCid.delete(m.id);
+    S.rows.get(cid)?.remove();
+    S.rows.delete(cid);
+    S.order = S.order.filter((c) => c !== cid);
+    rebuildDecor();
+    saveCacheSoon();
+    queueSend({ ...p, clientId: uuid() });
+    return;
+  }
   if (L.payload && (L.key || !L.file)) {
     queueSend(L.payload);
     return;
@@ -1392,19 +1449,31 @@ function sendLocation() {
 }
 
 // ================= camadas (botão voltar do Android fecha) =================
+// Embutido (aba do app): quem guarda o histórico é o site — a aba só conta
+// quantas camadas tem abertas (nos:depth) e fecha quando ele manda (nos:pop).
 const layers = [];
 function pushLayer(name, close) {
   layers.push({ name, close });
-  history.pushState({ layer: name }, '');
+  if (EMBED) toParent({ type: 'nos:depth', depth: layers.length });
+  else history.pushState({ layer: name }, '');
 }
 function closeTop() {
-  if (layers.length) history.back();
+  if (!layers.length) return;
+  if (!EMBED) { history.back(); return; }
+  popLayersTo(layers.length - 1);
+  toParent({ type: 'nos:depth', depth: layers.length });
 }
-addEventListener('popstate', () => {
-  const l = layers.pop();
-  l?.close();
+function popLayersTo(n) {
+  while (layers.length > Math.max(0, n)) layers.pop().close();
   maybeMarkRead();
-});
+}
+if (!EMBED) {
+  addEventListener('popstate', () => {
+    const l = layers.pop();
+    l?.close();
+    maybeMarkRead();
+  });
+}
 
 // ================= visualizador =================
 function openViewer(m) {
@@ -1419,9 +1488,9 @@ function openViewer(m) {
   dl.setAttribute('download', '');
   stage.onpointerdown = stage.onpointermove = stage.onpointerup = stage.onpointercancel = null;
   if (m.type === 'video') {
-    stage.innerHTML = `<video src="${src}" controls autoplay playsinline></video>`;
+    stage.innerHTML = `<video src="${esc(src)}" controls autoplay playsinline></video>`;
   } else {
-    stage.innerHTML = `<img src="${src}" alt="">`;
+    stage.innerHTML = `<img src="${esc(src)}" alt="">`;
     setupZoom(stage, stage.querySelector('img'));
   }
   $('viewer').hidden = false;
@@ -1487,10 +1556,10 @@ function renderGallery() {
     .filter((m) => m.id && (m.type === 'image' || m.type === 'video') && !m.deletedAt && !isExpired(m))
     .reverse();
   $('gallery-grid').innerHTML = items.length
-    ? items.map((m) => `<button class="gi" type="button" data-cid="${m.clientId}">
+    ? items.map((m) => `<button class="gi" type="button" data-cid="${esc(m.clientId)}">
         ${m.type === 'image'
-          ? `<img src="${mediaUrl(m.id)}" alt="" loading="lazy" decoding="async">`
-          : `<img src="${m.mediaThumb || ''}" alt="" style="filter:blur(4px)"><span>🎥 ${fmtDur(m.mediaDuration || 0)}</span>`}
+          ? `<img src="${esc(mediaUrl(m.id))}" alt="" loading="lazy" decoding="async">`
+          : `<img src="${esc(m.mediaThumb || '')}" alt="" style="filter:blur(4px)"><span>🎥 ${fmtDur(m.mediaDuration || 0)}</span>`}
       </button>`).join('')
     : '<div class="gallery-empty">Nenhuma foto ou vídeo disponível agora 📷</div>';
   $('gallery-more').hidden = !S.hasMore;
@@ -1540,7 +1609,7 @@ async function ctxAction(act, m) {
       try { await navigator.clipboard.writeText(m.text); toast('Copiado 📋'); } catch { toast('Não deu pra copiar'); }
       break;
     case 'download': downloadMedia(m); break;
-    case 'maps': window.open(`https://www.google.com/maps?q=${m.lat},${m.lng}`, '_blank', 'noopener'); break;
+    case 'maps': window.open(`https://www.google.com/maps?q=${Number(m.lat)},${Number(m.lng)}`, '_blank', 'noopener'); break;
     case 'delete': {
       const ok = await modal('<h2>Apagar pra todos?</h2><p>A mensagem vira “🚫 mensagem apagada” nos dois celulares.</p>', [
         { label: 'Cancelar', value: false },
@@ -1676,7 +1745,7 @@ async function menuAction(act) {
     case 'storage': {
       try {
         const r = await api('/chat/storage');
-        modal(`<h2>Espaço usado 💾</h2><p><b>${fmtBytes(r.usedBytes)}</b> em ${r.activeFiles} ${r.activeFiles === 1 ? 'mídia que ainda não expirou' : 'mídias que ainda não expiraram'}.</p>
+        modal(`<h2>Espaço usado 💾</h2><p><b>${esc(fmtBytes(Number(r.usedBytes) || 0))}</b> em ${Number(r.activeFiles) || 0} ${Number(r.activeFiles) === 1 ? 'mídia que ainda não expirou' : 'mídias que ainda não expiraram'}.</p>
           <p>Cada foto, vídeo ou áudio some do servidor 7 dias depois de enviado.</p>`);
       } catch (e) {
         toast(e.status === 404 ? 'O servidor ainda não informa o espaço' : 'Não consegui ver o espaço agora');
@@ -1690,6 +1759,13 @@ async function menuAction(act) {
       ]);
       if (!ok) return;
       try { await Push.disablePush(); } catch { /* segue */ }
+      // revoga o token deste aparelho no servidor (sem esperar muito; erro não impede sair)
+      try {
+        const ac = new AbortController();
+        const t = setTimeout(() => ac.abort(), 5000);
+        await fetch(API_URL + '/chat/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + S.token }, signal: ac.signal });
+        clearTimeout(t);
+      } catch { /* segue */ }
       onUnauthorized();
       break;
     }
@@ -1945,7 +2021,7 @@ function onListClick(e) {
       return;
     }
     case 'retry': return retry(cid);
-    case 'maps': return window.open(`https://www.google.com/maps?q=${m.lat},${m.lng}`, '_blank', 'noopener');
+    case 'maps': return window.open(`https://www.google.com/maps?q=${Number(m.lat)},${Number(m.lng)}`, '_blank', 'noopener');
     case 'dl': return; // o link baixa sozinho (Content-Disposition)
     default:
       if (S.local.get(cid)?.state === 'failed') retry(cid);
@@ -2006,4 +2082,95 @@ function resetGesture() {
   G = null;
 }
 
-boot();
+// ================= aba Fotos (embed &view=fotos) =================
+// Só a galeria, como página: lê o cache do chat (aparece na hora) e a API
+// (atualiza quando a aba é mostrada). Sem socket, não marca nada como lido,
+// não conta como "olhando a conversa" pras notificações.
+const F = { key: '', lastFetch: 0, busy: false };
+
+function bootFotos() {
+  setupViewport();
+  const token = readToken();
+  if (!token) return showGate();
+  S.token = token;
+  setAuth(token, () => { clearToken(); showGate(); });
+  const me = store.get('me');
+  if (me) applyMe(me);
+  $('gate').hidden = true;
+  $('chat').hidden = true;
+  $('gallery').hidden = false;
+  $('gallery-close').hidden = true;
+  document.title = 'Nossas fotos · Nós 💛';
+
+  fotosMerge(store.get('cache', []));
+  fotosRender();
+
+  $('gallery-grid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cid]');
+    if (b) openViewer(S.byCid.get(b.dataset.cid));
+  });
+  $('gallery-more').onclick = fotosOlder;
+  $('viewer-close').onclick = closeTop;
+  fotosRefresh(true);
+}
+
+// junta mensagens (sem duplicar) mantendo S.order em ordem de envio
+function fotosMerge(msgs) {
+  let added = false;
+  for (const m of msgs || []) {
+    if (!m?.clientId || !m.id) continue;
+    const cur = S.byCid.get(m.clientId);
+    if (cur) { Object.assign(cur, m); continue; }
+    addMsg(m);
+    S.order.push(m.clientId);
+    added = true;
+  }
+  if (added) S.order.sort((a, b) => Date.parse(S.byCid.get(a).createdAt) - Date.parse(S.byCid.get(b).createdAt));
+}
+
+// redesenha só se mudou alguma coisa (trocar de aba não pisca as fotos)
+function fotosRender() {
+  const key = S.order.filter((c) => {
+    const m = S.byCid.get(c);
+    return (m.type === 'image' || m.type === 'video') && !m.deletedAt && !isExpired(m);
+  }).join(',') + '|' + S.hasMore;
+  if (key === F.key) return;
+  F.key = key;
+  renderGallery();
+}
+
+async function fotosRefresh(force = false) {
+  if (!S.token || F.busy || (!force && Date.now() - F.lastFetch < 15000)) return fotosRender();
+  F.busy = true;
+  try {
+    const r = await api(`/chat/messages?limit=${PAGE}`);
+    F.lastFetch = Date.now();
+    fotosMerge(r.messages);
+    if (S.order.length <= PAGE) S.hasMore = !!r.hasMore;
+  } catch { /* sem rede: fica o que já tem */ }
+  F.busy = false;
+  fotosRender();
+}
+
+async function fotosOlder() {
+  if (!S.oldestAt || F.busy) return;
+  F.busy = true;
+  $('gallery-more').disabled = true;
+  try {
+    const r = await api(`/chat/messages?before=${encodeURIComponent(S.oldestAt)}&limit=${PAGE}`);
+    fotosMerge(r.messages);
+    S.hasMore = !!r.hasMore;
+  } catch { toast('Sem conexão agora 😕'); }
+  F.busy = false;
+  $('gallery-more').disabled = false;
+  fotosRender();
+}
+
+// ================= partida =================
+// Antes do lançamento (01/01/2027) o chat não existe pra quem abrir direto:
+// volta pro site. Embutido, quem decide é o site (só monta a aba depois).
+if (EMBED) {
+  if (FOTOS) bootFotos(); else boot();
+} else {
+  liberado().then((ok) => { if (ok) boot(); else location.replace('/'); });
+}

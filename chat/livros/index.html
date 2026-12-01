@@ -12,6 +12,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- fontes sem bloquear a primeira pintura -->
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Quicksand:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <script>
+    // aba Livros do app do site (?embed=1 num iframe): sem "← chat", abas Estante·Buscar·Notas·Stats no topo
+    if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.documentElement.classList.add('embed');
+    // aberto direto: antes do lançamento (js/lancamento.js) nem aparece — o app.js confere a hora e volta pro site
+    else try { if (!localStorage.getItem('luana_2_0')) document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nada */ }
+  </script>
   <link rel="stylesheet" href="css/livros.css" />
   <link rel="stylesheet" href="css/notas.css" />
   <link rel="modulepreload" href="js/store.js" />
@@ -38,12 +44,6 @@
   </section>
 
   <div id="timer-pill" class="timer-pill" hidden></div>
-  <script>
-    // aberto de dentro do painel do site (?embed=1): os links de volta continuam no painel
-    if (new URLSearchParams(location.search).get('embed') === '1') {
-      document.querySelectorAll('a[href="../"]').forEach((a) => { a.href = '../?embed=1'; });
-    }
-  </script>
 
   <nav class="tabbar" id="tabbar" aria-label="Seções">
     <a href="#/estante" data-tab="estante"><span aria-hidden="true">📚</span>Estante</a>
@@ -51,6 +51,10 @@
     <a href="#/notas" data-tab="notas"><span aria-hidden="true">📝</span>Notas</a>
     <a href="#/stats" data-tab="stats"><span aria-hidden="true">📊</span>Stats</a>
   </nav>
+  <script>
+    // embutido: as seções sobem pro topo, abaixo do título
+    if (document.documentElement.classList.contains('embed')) document.querySelector('.top').appendChild(document.getElementById('tabbar'));
+  </script>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <div id="modal" class="modal" hidden>
