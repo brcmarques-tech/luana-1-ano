@@ -20,14 +20,25 @@
     <!-- tela sem token -->
     <section id="gate" class="gate" hidden>
       <div class="gate-card">
-        <div class="gate-avatars">
-          <img src="../assets/img/card-bruno.jpg" alt="" />
-          <span class="gate-heart">💛</span>
-          <img src="../assets/img/card-luana.jpg" alt="" />
-        </div>
         <h1>Nós 💛</h1>
-        <p>Abra pelo seu link pessoal 💛</p>
-        <p class="gate-soft">Esse cantinho é só nosso. Se você perdeu o link, pede de novo pro seu amor.</p>
+        <p>Quem é você?</p>
+        <div class="gate-avatars">
+          <button type="button" class="gate-pick" data-user="bruno">
+            <img src="../assets/img/card-bruno.jpg" alt="" />
+            <span>Bruno</span>
+          </button>
+          <span class="gate-heart">💛</span>
+          <button type="button" class="gate-pick" data-user="luana">
+            <img src="../assets/img/card-luana.jpg" alt="" />
+            <span>Luana</span>
+          </button>
+        </div>
+        <form id="gate-pin" class="gate-pin" hidden>
+          <label for="gate-pin-input">Seu código</label>
+          <input id="gate-pin-input" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" maxlength="6" />
+          <button type="submit" class="gate-go">Entrar</button>
+        </form>
+        <p id="gate-msg" class="gate-soft">Esse cantinho é só nosso.</p>
       </div>
     </section>
 
@@ -101,9 +112,11 @@
       <input type="file" id="file-video" accept="video/*" capture="environment" hidden />
 
       <!-- menu ⋮ -->
+      <input type="file" id="avatar-file" accept="image/*" hidden />
       <div class="sheet" id="menu-sheet" hidden>
         <div class="sheet-panel menu-panel">
           <button type="button" data-menu="photos">🖼️ Nossas fotos</button>
+          <button type="button" data-menu="avatar">🙂 Minha foto de perfil</button>
           <button type="button" data-menu="bg">🎈 Trocar fundo</button>
           <button type="button" data-menu="push" id="menu-push">🔔 Ativar notificações</button>
           <button type="button" data-menu="install" id="menu-install" hidden>📲 Instalar app</button>

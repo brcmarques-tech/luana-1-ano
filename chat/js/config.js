@@ -45,6 +45,12 @@ export function readToken() {
   return store.get('token');
 }
 
+// token devolvido pela tela "quem é você?"
+export function saveToken(t) {
+  if (store.get('token') !== t) PER_USER.forEach((key) => store.del(key));
+  store.set('token', t);
+}
+
 export function clearToken() {
   store.del('token');
   PER_USER.forEach((key) => store.del(key));

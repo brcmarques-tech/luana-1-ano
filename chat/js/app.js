@@ -1,5 +1,5 @@
 // Nós 💛 — chat privado do Bruno e da Luana
-import { API_URL, readToken, clearToken, store, BG_DEFAULT, BG_COUNT, REACTIONS, PAGE } from './config.js';
+import { API_URL, readToken, saveToken, clearToken, store, BG_DEFAULT, BG_COUNT, REACTIONS, PAGE } from './config.js';
 import { api, setAuth, mediaUrl } from './api.js';
 import {
   $, esc, linkify, isBigEmoji, fmtTime, dayKey, dayLabel, lastSeen, fmtBytes, fmtDur, expiryInfo,
@@ -42,7 +42,12 @@ const S = {
 const list = () => $('msg-list');
 const scroller = () => $('messages');
 const isMine = (m) => m.author === S.me;
-const avatarOf = (id) => `../assets/img/card-${id === 'luana' ? 'luana' : 'bruno'}.jpg`;
+// foto de perfil: a que a pessoa escolheu (versão muda a URL) ou a carta padrão
+const avatars = { bruno: null, luana: null };
+const avatarOf = (id) =>
+  avatars[id] && S.token
+    ? `${API_URL}/chat/avatar/${id}?k=${encodeURIComponent(S.token)}&v=${avatars[id]}`
+    : `../assets/img/card-${id === 'luana' ? 'luana' : 'bruno'}.jpg`;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const nameOf = (id) => (id === S.me ? 'Você' : S.other.name || cap(id));
 const limitUpload = makeLimiter(2);
@@ -120,6 +125,55 @@ function showGate() {
   $('chat').hidden = true;
   $('gate').hidden = false;
   document.title = 'Nós 💛';
+  wireGate();
+}
+
+// "quem é você?": escolhe Bruno/Luana e, se o servidor pedir, o código do casal
+let gateWired = false;
+function wireGate() {
+  if (gateWired) return;
+  gateWired = true;
+  let picked = null;
+  const msg = $('gate-msg');
+  const form = $('gate-pin');
+  const input = $('gate-pin-input');
+
+  const login = async (pin) => {
+    msg.textContent = 'entrando…';
+    try {
+      const res = await fetch(API_URL + '/chat/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user: picked, pin: pin || undefined }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.token) {
+        saveToken(data.token);
+        location.reload();
+        return;
+      }
+      if (data.needPin) {
+        form.hidden = false;
+        input.value = '';
+        input.focus();
+      }
+      msg.textContent = data.error || data.message || 'não deu pra entrar, tenta de novo';
+    } catch {
+      msg.textContent = 'sem conexão com o servidor, tenta de novo';
+    }
+  };
+
+  document.querySelectorAll('.gate-pick').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      picked = btn.dataset.user;
+      document.querySelectorAll('.gate-pick').forEach((b) => b.classList.toggle('picked', b === btn));
+      login(form.hidden ? null : input.value.trim());
+    });
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (picked && input.value.trim()) login(input.value.trim());
+  });
 }
 
 function onUnauthorized() {
@@ -132,6 +186,8 @@ function applyMe(me) {
   S.me = me.me;
   S.other = { ...S.other, ...me.other };
   $('other-name').textContent = S.other.name || cap(S.other.id);
+  if (me.myAvatarVersion !== undefined) avatars[S.me] = me.myAvatarVersion;
+  if (me.other?.avatarVersion !== undefined) avatars[S.other.id] = me.other.avatarVersion;
   $('other-avatar').src = avatarOf(S.other.id);
   renderStatus();
 }
@@ -207,6 +263,16 @@ async function connectSocket() {
 
   s.on('message:new', (m) => upsert(m));
   s.on('message:status', onStatus);
+  s.on('profile', (p) => {
+    avatars[p.user] = p.avatarVersion;
+    if (p.user === S.other.id) $('other-avatar').src = avatarOf(p.user);
+    const cached = store.get('me');
+    if (cached) {
+      if (p.user === cached.me) cached.myAvatarVersion = p.avatarVersion;
+      else if (cached.other) cached.other.avatarVersion = p.avatarVersion;
+      store.set('me', cached);
+    }
+  });
   s.on('presence', (p) => {
     if (p.user !== S.other.id) return;
     S.other.online = !!p.online;
@@ -1500,6 +1566,7 @@ async function menuAction(act) {
   $('menu-sheet').hidden = true;
   switch (act) {
     case 'photos': openGallery(); break;
+    case 'avatar': $('avatar-file').click(); break;
     case 'bg': chooseBg(); break;
     case 'install': Push.promptInstall(); break;
     case 'push': {
@@ -1520,7 +1587,7 @@ async function menuAction(act) {
       break;
     }
     case 'logout': {
-      const ok = await modal('<h2>Sair deste aparelho?</h2><p>Para entrar de novo, abra o seu link pessoal.</p>', [
+      const ok = await modal('<h2>Sair deste aparelho?</h2><p>Para entrar de novo, é só escolher quem você é.</p>', [
         { label: 'Cancelar', value: false },
         { label: 'Sair', value: true, primary: true },
       ]);
@@ -1529,6 +1596,32 @@ async function menuAction(act) {
       onUnauthorized();
       break;
     }
+  }
+}
+
+// ================= foto de perfil =================
+// recorta quadrado no centro, 512 px, JPEG — leve pra subir e pra mostrar
+async function squareAvatar(file) {
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 512, 512);
+  bmp.close?.();
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('falha ao gerar a foto'))), 'image/jpeg', 0.86));
+}
+
+async function changeAvatar(file) {
+  if (!file || !file.type.startsWith('image/')) return toast('Escolha uma foto');
+  toast('Trocando sua foto…');
+  try {
+    const blob = await squareAvatar(file);
+    const up = await api('/chat/avatar/upload-url', { method: 'POST', body: { mime: 'image/jpeg', size: blob.size } });
+    await uploadXHR({ url: up.uploadUrl, method: up.method, headers: up.headers, body: blob, token: S.token });
+    await api('/chat/avatar', { method: 'POST', body: { key: up.key } });
+    toast('Foto de perfil atualizada 💛');
+  } catch (e) {
+    toast(e?.message ? 'Não deu: ' + e.message : 'Não consegui trocar a foto agora');
   }
 }
 
@@ -1548,6 +1641,10 @@ function updateSendBtn() {
 
 // ================= eventos =================
 function wireUi() {
+  $('avatar-file').addEventListener('change', (e) => {
+    changeAvatar(e.target.files[0]);
+    e.target.value = '';
+  });
   const input = $('input');
   input.addEventListener('input', () => { autosize(); updateSendBtn(); if (hasText()) onTypingInput(); else stopTypingLocal(); });
   input.addEventListener('keydown', (e) => {

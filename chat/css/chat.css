@@ -54,6 +54,15 @@ a { color: var(--yellow); }
 .gate-soft { color: var(--text-soft); font-size: 15px !important; }
 .gate-avatars { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .gate-avatars img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 3px solid var(--pink); }
+.gate-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; color: var(--text); font: inherit; font-size: 17px; cursor: pointer; padding: 6px; border-radius: 16px; transition: transform .15s, background .15s; }
+.gate-pick:active { transform: scale(.95); }
+.gate-pick.picked { background: rgba(255, 94, 138, .15); }
+.gate-pick.picked img { border-color: var(--yellow); box-shadow: 0 0 18px rgba(255, 217, 61, .45); }
+.gate-pin { display: flex; flex-direction: column; gap: 8px; margin: 16px auto 0; max-width: 220px; }
+.gate-pin[hidden] { display: none; }
+.gate-pin label { color: var(--text-soft); font-size: 14px; }
+.gate-pin input { text-align: center; font-size: 22px; letter-spacing: 6px; padding: 10px; border-radius: 12px; border: 1px solid rgba(255, 94, 138, .4); background: var(--bg-soft); color: var(--text); }
+.gate-go { padding: 10px; border: 0; border-radius: 999px; background: linear-gradient(135deg, var(--pink), var(--pink-dark)); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .gate-heart { font-size: 30px; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(1.25); } }
 
