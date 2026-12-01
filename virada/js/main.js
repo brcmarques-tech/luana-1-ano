@@ -144,6 +144,11 @@ function irEspera() {
   ceu.retomar();
 }
 $('es-rever').addEventListener('click', () => irHistoria());
+// o toque aqui é o gesto que o celular exige pra liberar o som; já começa a música
+$('es-som').addEventListener('click', () => {
+  audio.destravar();
+  if (!audio.estadoMusica().id) tocarPlaylist(PLAYLIST_ESPERA.indexOf(MUSICA_VIRADA.id));
+});
 
 // ------------------------------------------------------------ 3. contagem final
 let contagemRaf = 0;
@@ -391,6 +396,12 @@ $('carta-fechar').addEventListener('click', () => $('carta').close());
 // ------------------------------------------------------------ relógio central
 function tick() {
   const t = agora();
+  // a partir das 23h não tem portão: cai direto na contagem regressiva
+  // (e depois da meia-noite, direto nos fogos), sem pedir nada
+  if (etapa === 'portao' && t >= HORA_HISTORIA && modoTeste !== 'fogos') {
+    if (t < INICIO_CONTAGEM) irEspera();
+    else entrar(etapaPeloRelogio(t));
+  }
   if (etapa === 'portao') textoPortao();
 
   // a contagem final assume a tela em qualquer etapa anterior
@@ -398,7 +409,8 @@ function tick() {
     if (t < HORA_VIRADA || etapa !== 'portao') iniciarContagem();
     return;
   }
-  if (etapa === 'antes' && t >= HORA_HISTORIA) { irHistoria(); return; }
+  if (etapa === 'antes' && t >= HORA_HISTORIA) { irEspera(); return; }
+  if (etapa === 'espera') $('es-som').hidden = audio.audioPronto();
 
   if (etapa === 'antes') {
     const p = partes(HORA_HISTORIA - t);

@@ -305,3 +305,7 @@ dialog#carta::backdrop { background: rgba(8, 3, 16, 0.75); }
   .ct-onda.vai, #contagem.tremendo .ct-palco, #portao-entrar, .player.tocando .player-disco { animation: none !important; }
 }
 @keyframes ct-calmo { from { opacity: 0.2; } 30% { opacity: 1; } }
+
+/* botão de ligar o som da espera: some sozinho depois do primeiro toque */
+#es-som[hidden] { display: none; }
+#es-som { margin: 4px 0 10px; }
