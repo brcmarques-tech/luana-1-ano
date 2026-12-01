@@ -12,7 +12,8 @@
 
 import { HORA_HISTORIA, HORA_VIRADA, HORA_CARTA } from './dados.js';
 
-export const ehLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+// localhost ou o PC na rede de casa (testar no celular pelo Wi-Fi); em produção nunca
+export const ehLocal = ['localhost', '127.0.0.1'].includes(location.hostname) || /^(192\.168|10)\.\d+\.\d+$/.test(location.hostname);
 const params = new URLSearchParams(location.search);
 export const modoTeste = ehLocal ? params.get('virada') : null;
 export const cartaAberta = ehLocal && params.get('carta') === 'aberta';
