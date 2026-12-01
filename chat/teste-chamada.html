@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Teste de chamada · Nós 💛</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Quicksand:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/call.css" />
+  <style>
+    :root { --bg: #1a0a2e; --bg-soft: #2a1448; --pink: #ff5e8a; --yellow: #ffd93d; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; background: var(--bg); color: #fff; font-family: 'Quicksand', system-ui, sans-serif; }
+    header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--bg-soft); }
+    header img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid var(--pink); }
+    header .who { flex: 1; }
+    header .name { font-weight: 600; }
+    header .st { font-size: 13px; opacity: .7; }
+    header button { background: none; border: 0; font-size: 24px; cursor: pointer; padding: 6px; }
+    main { padding: 16px; }
+    h1 { font-family: 'Caveat', cursive; color: var(--yellow); font-size: 40px; margin: 0 0 8px; }
+    .card { background: var(--bg-soft); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+    .login button, .login input { font: inherit; padding: 8px 12px; border-radius: 10px; border: 0; margin: 4px; }
+    .login button { background: var(--pink); color: #fff; cursor: pointer; }
+    #log { font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; max-height: 45vh; overflow: auto; opacity: .85; }
+  </style>
+</head>
+<body>
+  <header id="top" hidden>
+    <img id="av" alt="" />
+    <div class="who"><div class="name" id="nm">…</div><div class="st" id="st">página de teste das chamadas</div></div>
+    <button id="btn-call-voz" type="button" title="Ligar" aria-label="Ligar">📞</button>
+    <button id="btn-call-video" type="button" title="Chamada de vídeo" aria-label="Chamada de vídeo">🎥</button>
+  </header>
+  <main>
+    <h1>Teste de chamada</h1>
+    <div class="card login" id="login" hidden>
+      <p>Quem é você?</p>
+      <select id="user"><option value="bruno">Bruno</option><option value="luana">Luana</option></select>
+      <input id="pin" inputmode="numeric" placeholder="código" size="8" />
+      <button id="enter" type="button">Entrar</button>
+      <div id="login-err"></div>
+    </div>
+    <div class="card"><div id="log"></div></div>
+  </main>
+
+  <script type="module">
+    import { initCalls } from './js/call.js';
+
+    // ?api= só vale em localhost (teste); fora disso usa a API de produção
+    const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+    const qs = new URLSearchParams(location.search);
+    const API = (LOCAL && qs.get('api')) || (LOCAL ? 'http://localhost:3003' : 'https://luana-api-88aw.onrender.com');
+
+    const logEl = document.getElementById('log');
+    const log = (...a) => {
+      const line = `[${new Date().toLocaleTimeString('pt-BR')}] ${a.join(' ')}`;
+      logEl.textContent = line + '\n' + logEl.textContent;
+      console.log('[teste]', ...a);
+    };
+    const getToken = () => { try { return JSON.parse(localStorage.getItem('nos.token')); } catch { return null; } };
+
+    async function start(token) {
+      let me = null, other = null;
+      try {
+        const r = await fetch(API + '/chat/me', { headers: { Authorization: 'Bearer ' + token } });
+        if (r.status === 401) throw new Error('token inválido');
+        const j = await r.json();
+        me = j.me;
+        other = { id: j.other.id, name: j.other.name };
+      } catch (e) {
+        log('falha no /chat/me:', e.message, '— usando o usuário do login');
+        me = localStorage.getItem('nos.testUser');
+        if (!me) return showLogin();
+        other = { id: me === 'bruno' ? 'luana' : 'bruno' };
+      }
+      const avatar = (u) => `../assets/img/avatar-${u}.jpg`;
+      document.getElementById('top').hidden = false;
+      document.getElementById('av').src = avatar(other.id);
+      document.getElementById('nm').textContent = other.name || other.id;
+      // ?relay=1 (só localhost): força o TURN para provar que o relay funciona
+      const forceRelay = LOCAL && qs.get('relay') === '1';
+      const calls = initCalls({ apiUrl: API, token, me, other, avatarUrl: avatar, forceRelay });
+      window.calls = calls;
+      window.__me = me;
+      calls.onIncoming((c) => log('chamada recebida', JSON.stringify(c)));
+      calls.onState((p) => log('fase →', p));
+      document.getElementById('btn-call-voz').onclick = () => calls.startCall('voz');
+      document.getElementById('btn-call-video').onclick = () => calls.startCall('video');
+      log(`pronto como ${me} (API ${API})`);
+    }
+
+    function showLogin() {
+      document.getElementById('login').hidden = false;
+      document.getElementById('enter').onclick = async () => {
+        const user = document.getElementById('user').value;
+        const pin = document.getElementById('pin').value.trim();
+        const r = await fetch(API + '/chat/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, pin }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.token) { document.getElementById('login-err').textContent = j.error || 'falhou'; return; }
+        localStorage.setItem('nos.token', JSON.stringify(j.token));
+        localStorage.setItem('nos.testUser', user);
+        document.getElementById('login').hidden = true;
+        start(j.token);
+      };
+    }
+
+    const t = getToken();
+    if (t) start(t); else showLogin();
+  </script>
+</body>
+</html>
