@@ -169,6 +169,11 @@ export const FOTOS_FOGOS = [
 // TODO Bruno: gravar, salvar em virada/video/virada-2027.mp4 e trocar '' por 'video/virada-2027.mp4'
 export const VIDEO_VIRADA = '';
 
+// ---- "Nossa virada" (vídeo animado do nosso 2026 → 2027) ------------------
+// Cartão "🎬 Nossa virada" no "depois". Montado em virada/nossa-virada.html
+// (cópia leve 720x1280). `video: ''` = o cartão não aparece.
+export const NOSSA_VIRADA = { video: 'video/nossa-virada.mp4', capa: 'video/nossa-virada.webp' };
+
 // ---- carta selada até 31/12/2027 23:59 --------------------------------------
 // Atenção: o texto vai no código da página (dá pra ver pelo "ver código-fonte").
 // TODO Bruno: escrever a carta (parágrafos separados por linha em branco).

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Nossa virada 💛</title>
+  <!--
+    Produção do vídeo "Nossa virada" (1080x1920, 30 fps).
+    - Abrir normal: prévia em tempo real (toque para tocar com a música). ?t=40 pula para 40 s.
+    - ?render=1: relógio de cena determinístico; quem grava (scripts de render) chama
+      window.__nv.quadro(n) e tira um screenshot por quadro.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Quicksand:wght@400;600;700&display=block" rel="stylesheet" />
+  <link rel="stylesheet" href="css/nossa-virada.css" />
+</head>
+<body>
+  <div id="palco">
+    <div id="camera">
+      <div id="cenas"></div>
+      <canvas id="ceu" width="1080" height="1920"></canvas>
+      <canvas id="part" width="1080" height="1920"></canvas>
+      <canvas id="fogos"></canvas>
+      <canvas id="bloom" width="270" height="480"></canvas>
+    </div>
+    <div id="lembranca">
+      <canvas id="grao" width="360" height="640"></canvas>
+      <div id="vazamento"></div>
+      <div id="vinheta"></div>
+    </div>
+    <canvas id="espuma" width="1080" height="1920"></canvas>
+    <div id="luz"></div>
+    <div id="degrade-topo"></div>
+    <div id="degrade-base"></div>
+    <div id="textos"></div>
+    <div id="contagem">
+      <div id="ct-anel"></div>
+      <div id="ct-num"></div>
+    </div>
+    <div id="flash"></div>
+    <div id="preto"></div>
+  </div>
+
+  <!-- borrão de movimento direcional (giro de câmera) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="borrao" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur id="borrao-g" stdDeviation="0 0" />
+    </filter>
+  </svg>
+
+  <script type="module" src="js/nossa-virada.js"></script>
+</body>
+</html>

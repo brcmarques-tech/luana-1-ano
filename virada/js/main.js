@@ -9,7 +9,7 @@
 // Abriu depois da meia-noite: vai direto pro "depois", com os fogos uma vez
 // ("a virada foi assim:").
 
-import { HORA_HISTORIA, HORA_VIRADA, HORA_CARTA, MUSICAS, PLAYLIST_ESPERA, MUSICA_VIRADA, VIDEO_VIRADA, CARTA_2027 } from './dados.js';
+import { HORA_HISTORIA, HORA_VIRADA, HORA_CARTA, MUSICAS, PLAYLIST_ESPERA, MUSICA_VIRADA, VIDEO_VIRADA, NOSSA_VIRADA, CARTA_2027 } from './dados.js';
 import { iniciarRelogio, agora, agoraCarta, partes, pad, modoTeste, ehLocal } from './relogio.js';
 import * as audio from './audio.js';
 import { criarCeu } from './ceu.js';
@@ -196,7 +196,7 @@ function iniciarContagem() {
 }
 
 // ------------------------------------------------------------ 4. fogos
-function iniciarFogos({ aoVivo = true, rotulo = '' } = {}) {
+function iniciarFogos({ aoVivo = true, rotulo = '', comVideo = true } = {}) {
   etapa = 'fogos';
   showRodando = true;
   document.body.classList.add('show');
@@ -208,7 +208,64 @@ function iniciarFogos({ aoVivo = true, rotulo = '' } = {}) {
   audio.volumeMusica(1, 300);
   audio.tocarMusica(MUSICA_VIRADA.id, { fade: aoVivo ? 250 : 1200, inicio: MUSICA_VIRADA.inicio, aoAcabar: depoisAcabarMusica });
   try { localStorage.setItem(LS_FOGOS_VISTOS, String(Date.now())); } catch { /* nada */ }
-  rodarShow(eng, { reduzido, rotulo, aoFim: () => mostrarDepois(true) });
+  // depois do show (meia-noite ao vivo ou "a virada foi assim:"): "Nossa virada" em tela cheia → Feliz 2027
+  const fim = () => (comVideo ? verNossaViradaTelaCheia(() => mostrarDepois(true)) : mostrarDepois(true));
+  rodarShow(eng, { reduzido, rotulo, aoFim: fim });
+}
+
+// vídeo "Nossa virada" cobrindo a tela; ✕ ou o fim do vídeo levam pro "depois".
+// O mudo global (../js/som.js) vale aqui; se o navegador barrar o play com som, aparece "▶ assistir".
+function verNossaViradaTelaCheia(depois) {
+  if (!NOSSA_VIRADA?.video) { depois(); return; }
+  showRodando = false;
+  document.body.classList.remove('show');
+  limparTextos();
+  const tela = document.createElement('div');
+  tela.id = 'nv-tela';
+  Object.assign(tela.style, { position: 'fixed', inset: '0', zIndex: '40', background: '#07040f', opacity: '0', transition: 'opacity 0.6s ease', overflow: 'hidden' });
+  // capa desfocada no lugar das "barras" quando a tela não é 9:16
+  const fundo = document.createElement('div');
+  Object.assign(fundo.style, { position: 'absolute', inset: '-60px', background: `#07040f url("${NOSSA_VIRADA.capa}") center / cover no-repeat`, filter: 'blur(30px) brightness(0.5)' });
+  const v = document.createElement('video');
+  v.id = 'nv-tela-video';
+  v.src = NOSSA_VIRADA.video;
+  v.playsInline = true;
+  v.preload = 'auto';
+  const ar = innerWidth / innerHeight, vr = 9 / 16;
+  const corte = 1 - Math.min(ar, vr) / Math.max(ar, vr); // quanto o "cover" cortaria
+  Object.assign(v.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: corte <= 0.07 ? 'cover' : 'contain', background: 'transparent' });
+  const fechar = document.createElement('button');
+  fechar.type = 'button';
+  fechar.textContent = '✕';
+  fechar.setAttribute('aria-label', 'fechar o vídeo');
+  Object.assign(fechar.style, { position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', right: '14px', width: '40px', height: '40px', borderRadius: '50%',
+    border: '1px solid rgba(255,255,255,0.25)', background: 'rgba(0,0,0,0.35)', color: 'rgba(255,255,255,0.85)', font: '18px/1 sans-serif', cursor: 'pointer', zIndex: '2' });
+  const assistir = document.createElement('button');
+  assistir.type = 'button';
+  assistir.className = 'btn btn-grande';
+  assistir.textContent = '▶ assistir';
+  assistir.hidden = true;
+  Object.assign(assistir.style, { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: '2' });
+  tela.append(fundo, v, fechar, assistir);
+  document.body.append(tela);
+  requestAnimationFrame(() => { tela.style.opacity = '1'; });
+
+  let acabou = false;
+  const fim = () => {
+    if (acabou) return;
+    acabou = true;
+    v.pause();
+    tela.style.opacity = '0';
+    setTimeout(() => tela.remove(), 650);
+    audio.retomarMusica(900);
+    depois();
+  };
+  v.addEventListener('play', () => { assistir.hidden = true; audio.pausarMusica(400); });
+  v.addEventListener('ended', fim);
+  v.addEventListener('error', fim); // sem vídeo: segue pro "depois"
+  fechar.addEventListener('click', fim);
+  assistir.addEventListener('click', () => { v.play().catch(() => {}); });
+  v.play().catch((e) => { if (!acabou && e?.name !== 'AbortError') assistir.hidden = false; });
 }
 
 function depoisAcabarMusica() {
@@ -233,6 +290,8 @@ function mostrarDepois(vindoDoShow) {
   if (vindoDoShow && !reduzido) fogosAmbiente(eng, 30);
   if (!audio.estadoMusica().id) tocarPlaylist(PLAYLIST_ESPERA.indexOf(MUSICA_VIRADA.id));
   checarVideo();
+  montarBotaoApp();
+  montarNossaVirada();
   clearInterval(cartaTimer);
   atualizarCarta();
   cartaTimer = setInterval(atualizarCarta, 1000);
@@ -241,7 +300,8 @@ function mostrarDepois(vindoDoShow) {
 $('dp-fogos').addEventListener('click', () => {
   clearInterval(cartaTimer);
   $('dp-video').pause();
-  iniciarFogos({ aoVivo: false });
+  document.getElementById('dp-nossa-video')?.pause();
+  iniciarFogos({ aoVivo: false, comVideo: false });
 });
 
 // toque no "céu" do depois (fora dos cartões) solta fogos
@@ -262,6 +322,41 @@ async function checarVideo() {
     $('dp-video-card').hidden = false;
     v.addEventListener('play', () => audio.pausarMusica(400));
   } catch { /* sem vídeo, sem etapa */ }
+}
+
+// cartão "🎬 Nossa virada": o vídeo animado do nosso ano (o mudo global de ../js/som.js vale pra ele)
+function montarNossaVirada() {
+  if (!NOSSA_VIRADA?.video || $('dp-nossa')) return;
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.id = 'dp-nossa';
+  const rot = document.createElement('p');
+  rot.className = 'card-rot';
+  rot.textContent = '🎬 Nossa virada';
+  const v = document.createElement('video');
+  v.id = 'dp-nossa-video';
+  v.controls = true;
+  v.playsInline = true;
+  v.preload = 'none';
+  if (NOSSA_VIRADA.capa) v.poster = NOSSA_VIRADA.capa;
+  v.src = NOSSA_VIRADA.video;
+  v.addEventListener('play', () => audio.pausarMusica(400));
+  v.addEventListener('error', () => card.remove()); // arquivo sumiu: some o cartão, sem erro na tela
+  card.append(rot, v);
+  $('dp-video-card').before(card);
+}
+
+// botão de volta pro app, já na conversa (?site=1 = o site não manda de novo pra virada)
+function montarBotaoApp() {
+  if ($('dp-app')) return;
+  const a = document.createElement('a');
+  a.id = 'dp-app';
+  a.className = 'btn btn-grande';
+  a.href = '../?site=1&aba=conversa';
+  a.textContent = 'abrir o nosso app 💛';
+  a.style.textDecoration = 'none';
+  a.addEventListener('click', () => { document.getElementById('dp-nossa-video')?.pause(); });
+  $('dp-fogos').before(a);
 }
 
 function atualizarCarta() {
