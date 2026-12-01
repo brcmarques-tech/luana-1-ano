@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#1a0a2e" />
+  <meta name="robots" content="noindex" />
+  <title>Nós 💛 · a virada</title>
+  <link rel="icon" href="../assets/icons/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/virada.css?v=1" />
+  <link rel="modulepreload" href="js/main.js?v=1" />
+</head>
+<body>
+  <!-- céu: estrelas fixas (desenhadas uma vez) + camada viva (piscar / faíscas) -->
+  <canvas id="ceu-fixo" aria-hidden="true"></canvas>
+  <canvas id="ceu-vivo" aria-hidden="true"></canvas>
+  <div class="horizonte" aria-hidden="true"></div>
+
+  <main id="telas">
+    <!-- portão: o primeiro toque destrava o som -->
+    <section id="tela-portao" class="tela ativa" aria-live="polite">
+      <div class="portao-caixa">
+        <p class="portao-sup">Nós 💛</p>
+        <h1 class="portao-titulo" id="portao-titulo">a virada</h1>
+        <p class="portao-sub" id="portao-sub">2026 → 2027</p>
+        <button class="btn btn-grande" id="portao-entrar" type="button">entrar 💛</button>
+        <p class="portao-dica">aumenta o volume 🔊</p>
+      </div>
+    </section>
+
+    <!-- 1. antes de 31/12 23:00 -->
+    <section id="tela-antes" class="tela">
+      <div class="antes-caixa">
+        <p class="antes-sup">a última noite de 2026 começa em…</p>
+        <div class="contador" role="timer">
+          <div class="cx"><b id="a-d">00</b><span>dias</span></div>
+          <div class="cx"><b id="a-h">00</b><span>horas</span></div>
+          <div class="cx"><b id="a-m">00</b><span>min</span></div>
+          <div class="cx"><b id="a-s">00</b><span>seg</span></div>
+        </div>
+        <p class="antes-txt">dia <b>31/12</b>, às <b>23h</b>, abre aqui a nossa história de 2026 — e à meia-noite, fogos 🎆</p>
+      </div>
+      <div class="player" id="player">
+        <div class="player-disco" aria-hidden="true">💿</div>
+        <div class="player-info">
+          <span class="player-rot">era você · 5 línguas</span>
+          <span class="player-titulo" id="player-titulo">Antes do primeiro beijo</span>
+        </div>
+        <button class="player-btn" id="player-tocar" type="button" aria-label="tocar">▶</button>
+        <button class="player-btn" id="player-prox" type="button" aria-label="próxima">⏭</button>
+      </div>
+    </section>
+
+    <!-- 2. 23:00 → 00:00: nossa história de 2026 -->
+    <section id="tela-historia" class="tela">
+      <div class="hs-palco"></div>
+      <div class="hs-toque" aria-label="toque na direita para avançar, na esquerda para voltar, segure para pausar"></div>
+      <div class="hs-topo">
+        <div class="hs-barras"></div>
+        <div class="hs-relogio">nossa história de 2026 · faltam <b id="hs-falta">--:--</b> pra 2027</div>
+      </div>
+    </section>
+
+    <!-- espera curtinha entre o fim da história e a contagem -->
+    <section id="tela-espera" class="tela">
+      <div class="espera-caixa">
+        <p class="espera-sup">falta pouquinho…</p>
+        <div class="espera-relogio" id="es-falta">--:--</div>
+        <p class="espera-txt">fica aqui comigo. às 23:59:50 a contagem começa sozinha 💛</p>
+        <button class="btn" id="es-rever" type="button">ver nossa história de novo</button>
+      </div>
+    </section>
+
+    <!-- 5. depois da meia-noite -->
+    <section id="tela-depois" class="tela">
+      <div class="depois-caixa">
+        <h1 class="depois-titulo">Feliz 2027 <span>💛</span></h1>
+        <p class="depois-sub">mais um ano inteirinho pra gente</p>
+        <button class="btn btn-grande" id="dp-fogos" type="button">ver os fogos de novo 🎆</button>
+
+        <div class="card" id="dp-video-card" hidden>
+          <p class="card-rot">o vídeo da virada</p>
+          <video id="dp-video" controls playsinline preload="none"></video>
+        </div>
+
+        <div class="card carta-card" id="dp-carta">
+          <div class="carta-selo" id="carta-selo" aria-hidden="true">🔒</div>
+          <div class="carta-info">
+            <p class="card-rot">uma carta pra você</p>
+            <p class="carta-quando" id="carta-quando">selada até 31/12/2027, 23:59</p>
+            <p class="carta-falta" id="carta-falta"></p>
+          </div>
+          <button class="btn btn-peq" id="carta-abrir" type="button" hidden>abrir 💌</button>
+        </div>
+        <p class="depois-dica">toque no céu pra soltar fogos ✨</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- fogos (canvas próprio) + fotos que abrem nos fogos + textos do show -->
+  <canvas id="fogos" aria-hidden="true"></canvas>
+  <div id="fotos-fogos" aria-hidden="true"></div>
+  <div id="show-textos" aria-live="polite"></div>
+
+  <!-- 3. contagem final: assume a tela a partir de 23:59:50 -->
+  <section id="contagem" aria-live="assertive" hidden>
+    <p class="ct-sup" id="ct-sup">2026 tá acabando…</p>
+    <div class="ct-palco">
+      <div class="ct-onda" id="ct-onda"></div>
+      <div class="ct-num" id="ct-num"></div>
+    </div>
+    <p class="ct-sub">segura minha mão 💛</p>
+  </section>
+
+  <dialog id="carta">
+    <article class="carta-papel">
+      <h2 id="carta-titulo"></h2>
+      <div id="carta-texto"></div>
+      <p class="carta-ass" id="carta-ass"></p>
+      <button class="btn btn-peq" id="carta-fechar" type="button">fechar</button>
+    </article>
+  </dialog>
+
+  <div id="fps" hidden></div>
+
+  <!-- mudo global do app (silencia todo <audio>/<video>; o Web Audio dos fogos lê o mesmo estado) -->
+  <script type="module" src="../js/som.js"></script>
+  <script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>

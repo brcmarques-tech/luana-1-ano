@@ -1,0 +1,341 @@
+// VIRADA 2026 → 2027 — quem decide qual etapa aparece, pela hora de Brasília
+// (do servidor). Etapas:
+//   antes     → contagem até 31/12 23:00 + player das 5 músicas
+//   historia  → 23:00–00:00, "nossa história de 2026" (stories)
+//   espera    → acabou a história, relógio grande até a contagem
+//   contagem  → 23:59:50 → 00:00, assume a tela em QUALQUER etapa
+//   fogos     → 00:00, o show
+//   depois    → "Feliz 2027", fogos de novo, vídeo, carta selada
+// Abriu depois da meia-noite: vai direto pro "depois", com os fogos uma vez
+// ("a virada foi assim:").
+
+import { HORA_HISTORIA, HORA_VIRADA, HORA_CARTA, MUSICAS, PLAYLIST_ESPERA, MUSICA_VIRADA, VIDEO_VIRADA, CARTA_2027 } from './dados.js';
+import { iniciarRelogio, agora, agoraCarta, partes, pad, modoTeste, ehLocal } from './relogio.js';
+import * as audio from './audio.js';
+import { criarCeu } from './ceu.js';
+import { Fogos } from './fogos.js';
+import { rodarShow, abrirFoto, preCarregarFotos, fogosAmbiente, limparTextos } from './show.js';
+
+const $ = (id) => document.getElementById(id);
+const INICIO_CONTAGEM = HORA_VIRADA - 10e3;
+const LS_FOGOS_VISTOS = 'virada2027_fogos_vistos';
+const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const params = new URLSearchParams(location.search);
+
+let etapa = 'portao';
+let historia = null;
+let showRodando = false;
+
+const vibrar = (p) => { try { navigator.vibrate?.(p); } catch { /* sem vibração */ } };
+
+// ------------------------------------------------------------ céu + motor de fogos
+const ceu = criarCeu($('ceu-fixo'), $('ceu-vivo'), { reduzido });
+
+let ultimosBooms = [];
+const eng = new Fogos($('fogos'), {
+  reduzido,
+  aoExplodir(o) {
+    if (o.tipo === 'estalo') { audio.estalinho({ x: o.x }); return; }
+    // muitos booms no mesmo instante viram barulho: no máx. 4 a cada 150 ms
+    const t = performance.now();
+    ultimosBooms = ultimosBooms.filter((v) => t - v < 150);
+    if (ultimosBooms.length < 4) {
+      ultimosBooms.push(t);
+      audio.boom(o);
+    }
+    if (o.tamanho > 0.9 && !reduzido) vibrar(35);
+  },
+  aoSubir(o) { if (Math.random() < 0.6) audio.subida(o); },
+  aoFoto(x, y, R) { abrirFoto(x, y, R, { reduzido }); },
+});
+
+// ------------------------------------------------------------ telas
+function mostrarTela(id) {
+  document.querySelectorAll('.tela').forEach((t) => t.classList.toggle('ativa', t.id === id));
+}
+
+// ------------------------------------------------------------ portão
+function etapaPeloRelogio(t = agora()) {
+  if (modoTeste === 'fogos') return 'fogos';
+  if (t < HORA_HISTORIA) return 'antes';
+  if (t < INICIO_CONTAGEM) return 'historia';
+  if (t < HORA_VIRADA) return 'contagem';
+  return 'depois';
+}
+
+function textoPortao() {
+  const e = etapaPeloRelogio();
+  const [tit, sub, btn] = {
+    antes: ['a virada', '2026 → 2027', 'entrar 💛'],
+    historia: ['começou 💛', 'nossa história de 2026 tá te esperando', 'ver nossa história'],
+    contagem: ['é agora!', '2027 tá chegando', 'entrar 💛'],
+    fogos: ['é meia-noite!', 'feliz 2027', 'ver os fogos 🎆'],
+    depois: ['Feliz 2027', 'a virada foi assim…', 'ver 🎆'],
+  }[e];
+  $('portao-titulo').textContent = tit;
+  $('portao-sub').textContent = sub;
+  $('portao-entrar').textContent = btn;
+}
+
+// qualquer toque destrava o áudio (navegador exige gesto)
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) =>
+  document.addEventListener(ev, () => audio.destravar(), { passive: true }));
+
+$('portao-entrar').addEventListener('click', () => {
+  audio.destravar();
+  entrar(etapaPeloRelogio());
+});
+
+function entrar(e) {
+  if (e === 'antes') irAntes();
+  else if (e === 'historia') irHistoria();
+  else if (e === 'contagem') iniciarContagem();
+  else if (e === 'fogos') iniciarFogos({ aoVivo: true });
+  else {
+    let visto = false;
+    try { visto = !!localStorage.getItem(LS_FOGOS_VISTOS); } catch { /* nada */ }
+    if (!visto || modoTeste === 'depois') iniciarFogos({ aoVivo: false, rotulo: 'a virada foi assim:' });
+    else mostrarDepois(false);
+  }
+}
+
+// ------------------------------------------------------------ 1. antes
+let playlistIdx = 0;
+function tocarPlaylist(i) {
+  playlistIdx = (i + PLAYLIST_ESPERA.length) % PLAYLIST_ESPERA.length;
+  audio.tocarMusica(PLAYLIST_ESPERA[playlistIdx], { fade: 900, aoAcabar: () => tocarPlaylist(playlistIdx + 1) });
+}
+
+function irAntes() {
+  etapa = 'antes';
+  mostrarTela('tela-antes');
+  tocarPlaylist(0);
+}
+
+audio.aoMudarMusica((s) => {
+  $('player-titulo').textContent = s.titulo || MUSICAS[PLAYLIST_ESPERA[playlistIdx]].titulo;
+  $('player-tocar').textContent = s.tocando ? '⏸' : '▶';
+  $('player-tocar').setAttribute('aria-label', s.tocando ? 'pausar' : 'tocar');
+  $('player').classList.toggle('tocando', s.tocando);
+});
+$('player-tocar').addEventListener('click', () => {
+  if (audio.musicaTocando()) audio.pausarMusica();
+  else if (audio.estadoMusica().id) audio.retomarMusica();
+  else tocarPlaylist(playlistIdx);
+});
+$('player-prox').addEventListener('click', () => tocarPlaylist(playlistIdx + 1));
+
+// ------------------------------------------------------------ 2. história
+async function irHistoria() {
+  etapa = 'historia';
+  mostrarTela('tela-historia');
+  ceu.pausar();
+  if (historia) { historia.reiniciar(); return; }
+  const { iniciarHistoria } = await import('./historia.js');
+  historia = iniciarHistoria($('tela-historia'), { aoFim: irEspera });
+}
+
+function irEspera() {
+  if (etapa === 'contagem' || etapa === 'fogos') return;
+  etapa = 'espera';
+  historia?.parar();
+  mostrarTela('tela-espera');
+  ceu.retomar();
+}
+$('es-rever').addEventListener('click', () => irHistoria());
+
+// ------------------------------------------------------------ 3. contagem final
+let contagemRaf = 0;
+function iniciarContagem() {
+  if (etapa === 'contagem' || etapa === 'fogos' || etapa === 'depois') return;
+  etapa = 'contagem';
+  $('tela-portao').classList.remove('ativa');
+  historia?.parar();
+  preCarregarFotos();
+  audio.volumeMusica(0.22, 1200);
+  audio.preCarregarMusica(MUSICA_VIRADA.id);
+
+  const box = $('contagem');
+  const num = $('ct-num');
+  const onda = $('ct-onda');
+  box.hidden = false;
+  box.classList.remove('saindo');
+  num.textContent = '';
+  let ultimo = null;
+  let riserFeito = false;
+
+  const passo = () => {
+    const falta = HORA_VIRADA - agora();
+    // riser agendado pro pico cair em 00:00 (assim que o áudio estiver destravado)
+    if (!riserFeito && audio.audioPronto()) { riserFeito = true; audio.riserAte(falta); }
+    if (falta <= 0) {
+      vibrar([120, 60, 260]);
+      box.classList.remove('tremendo');
+      box.classList.add('saindo');
+      setTimeout(() => { box.hidden = true; }, 500);
+      iniciarFogos({ aoVivo: true });
+      return;
+    }
+    const n = Math.ceil(falta / 1000);
+    if (n !== ultimo && n <= 10) {
+      ultimo = n;
+      num.textContent = n;
+      num.className = `ct-num ${n <= 3 ? 'fervendo' : n <= 6 ? 'quente' : ''}`;
+      void num.offsetWidth; // reinicia o pulso
+      num.classList.add('pulso');
+      onda.classList.remove('vai'); void onda.offsetWidth; onda.classList.add('vai');
+      $('ct-sup').textContent = n <= 3 ? 'é agora…' : '2026 tá acabando…';
+      box.classList.toggle('tremendo', n <= 3 && !reduzido);
+      vibrar(n <= 3 ? 90 : 45);
+      audio.batida(n <= 3);
+    }
+    contagemRaf = requestAnimationFrame(passo);
+  };
+  contagemRaf = requestAnimationFrame(passo);
+}
+
+// ------------------------------------------------------------ 4. fogos
+function iniciarFogos({ aoVivo = true, rotulo = '' } = {}) {
+  etapa = 'fogos';
+  showRodando = true;
+  document.body.classList.add('show');
+  $('tela-portao').classList.remove('ativa');
+  mostrarTela(null);
+  ceu.pausar();
+  historia?.parar();
+  audio.pararRiser();
+  audio.volumeMusica(1, 300);
+  audio.tocarMusica(MUSICA_VIRADA.id, { fade: aoVivo ? 250 : 1200, inicio: MUSICA_VIRADA.inicio, aoAcabar: depoisAcabarMusica });
+  try { localStorage.setItem(LS_FOGOS_VISTOS, String(Date.now())); } catch { /* nada */ }
+  rodarShow(eng, { reduzido, rotulo, aoFim: () => mostrarDepois(true) });
+}
+
+function depoisAcabarMusica() {
+  // depois da música da virada, segue a playlist do casal
+  const i = PLAYLIST_ESPERA.indexOf(MUSICA_VIRADA.id);
+  tocarPlaylist(i + 1);
+}
+
+// toque solta fogos onde tocar (durante o show e no céu do "depois")
+$('fogos').addEventListener('pointerdown', (e) => { if (showRodando) eng.toque(e.clientX, e.clientY); });
+
+// ------------------------------------------------------------ 5. depois
+let cartaTimer = 0;
+let videoChecado = false;
+function mostrarDepois(vindoDoShow) {
+  etapa = 'depois';
+  showRodando = false;
+  document.body.classList.remove('show');
+  limparTextos();
+  mostrarTela('tela-depois');
+  ceu.retomar();
+  if (vindoDoShow && !reduzido) fogosAmbiente(eng, 30);
+  if (!audio.estadoMusica().id) tocarPlaylist(PLAYLIST_ESPERA.indexOf(MUSICA_VIRADA.id));
+  checarVideo();
+  clearInterval(cartaTimer);
+  atualizarCarta();
+  cartaTimer = setInterval(atualizarCarta, 1000);
+}
+
+$('dp-fogos').addEventListener('click', () => {
+  clearInterval(cartaTimer);
+  $('dp-video').pause();
+  iniciarFogos({ aoVivo: false });
+});
+
+// toque no "céu" do depois (fora dos cartões) solta fogos
+$('tela-depois').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.card, .btn, video')) return;
+  eng.toque(e.clientX, e.clientY);
+});
+
+async function checarVideo() {
+  if (videoChecado || !VIDEO_VIRADA) return;
+  videoChecado = true;
+  try {
+    const r = await fetch(VIDEO_VIRADA, { method: 'HEAD', cache: 'no-store' });
+    const tipo = r.headers.get('content-type') || '';
+    if (!r.ok || tipo.includes('text/html')) return; // não existe (ou o servidor devolveu a página)
+    const v = $('dp-video');
+    v.src = VIDEO_VIRADA;
+    $('dp-video-card').hidden = false;
+    v.addEventListener('play', () => audio.pausarMusica(400));
+  } catch { /* sem vídeo, sem etapa */ }
+}
+
+function atualizarCarta() {
+  const falta = HORA_CARTA - agoraCarta();
+  if (falta <= 0) {
+    $('carta-selo').textContent = '💌';
+    $('carta-quando').textContent = 'chegou a hora 💛';
+    $('carta-falta').textContent = 'pode abrir';
+    $('carta-abrir').hidden = false;
+    clearInterval(cartaTimer);
+    return;
+  }
+  const p = partes(falta);
+  $('carta-falta').textContent = `abre em ${p.dias}d ${pad(p.horas)}h ${pad(p.min)}m ${pad(p.seg)}s`;
+}
+
+$('carta-abrir').addEventListener('click', () => {
+  if (HORA_CARTA - agoraCarta() > 0) return;
+  $('carta-titulo').textContent = CARTA_2027.titulo;
+  $('carta-texto').innerHTML = '';
+  CARTA_2027.texto.split(/\n\s*\n/).forEach((par) => {
+    const p = document.createElement('p');
+    p.textContent = par.trim();
+    $('carta-texto').appendChild(p);
+  });
+  $('carta-ass').textContent = CARTA_2027.assinatura;
+  $('carta').showModal();
+});
+$('carta-fechar').addEventListener('click', () => $('carta').close());
+
+// ------------------------------------------------------------ relógio central
+function tick() {
+  const t = agora();
+  if (etapa === 'portao') textoPortao();
+
+  // a contagem final assume a tela em qualquer etapa anterior
+  if (['portao', 'antes', 'historia', 'espera'].includes(etapa) && t >= INICIO_CONTAGEM) {
+    if (t < HORA_VIRADA || etapa !== 'portao') iniciarContagem();
+    return;
+  }
+  if (etapa === 'antes' && t >= HORA_HISTORIA) { irHistoria(); return; }
+
+  if (etapa === 'antes') {
+    const p = partes(HORA_HISTORIA - t);
+    $('a-d').textContent = pad(p.dias);
+    $('a-h').textContent = pad(p.horas);
+    $('a-m').textContent = pad(p.min);
+    $('a-s').textContent = pad(p.seg);
+  } else if (etapa === 'historia' || etapa === 'espera') {
+    const p = partes(HORA_VIRADA - t);
+    const txt = p.horas ? `${p.horas}:${pad(p.min)}:${pad(p.seg)}` : `${pad(p.min)}:${pad(p.seg)}`;
+    $('hs-falta').textContent = txt;
+    $('es-falta').textContent = txt;
+  }
+}
+
+// ------------------------------------------------------------ FPS (teste)
+function mostrarFps() {
+  const el = $('fps');
+  el.hidden = false;
+  setInterval(() => {
+    const s = eng.stats;
+    el.textContent = `fps ${s.fps} (mín ${s.fpsMin === 999 ? '-' : s.fpsMin})\npart ${s.particulas}\nqual ${s.qualidade} dpr ${s.dpr}`;
+  }, 500);
+}
+
+// ------------------------------------------------------------ boot
+(async () => {
+  await iniciarRelogio();
+  textoPortao();
+  tick();
+  setInterval(tick, 200);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  if (ehLocal) {
+    window.__virada = { eng, etapa: () => etapa, agora, historia: () => historia };
+    if (params.get('fps')) mostrarFps();
+  }
+})();
