@@ -1,10 +1,12 @@
 // Service Worker - PWA offline real.
 // Estratégia:
 //  - cache-first pros estáticos (HTML/CSS/JS/icons/fonts)
-//  - network-first pra API (com fallback cache se offline)
+//  - API (luana-api, local ou Render): NUNCA passa pelo SW nem vai pro cache
+//    (tem resposta autenticada: chat, anotações, resenhas…)
+//  - fontes do Google: network-first com fallback do cache
 //  - assets de mídia (audio/img) não cacheados aqui (servidos pela luana-api)
 
-const VERSION = 'v11';
+const VERSION = 'v12';
 const STATIC_CACHE = `luana-static-${VERSION}`;
 const RUNTIME_CACHE = `luana-runtime-${VERSION}`;
 
@@ -33,13 +35,16 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      // só os caches do site: os do chat (nos-chat-*) são do SW de /chat/
-      .then((keys) => Promise.all(keys.filter((k) => !k.startsWith('nos-chat-')).map((k) => caches.delete(k))))
+      // só os caches do site (luana-static-*, luana-runtime-* antigos, com respostas da API): os do chat (nos-chat-*) são do SW de /chat/
+      .then((keys) => Promise.all(keys.filter((k) => !k.startsWith('nos-chat-') && k !== STATIC_CACHE && k !== RUNTIME_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 
 // ===== fetch: roteia por tipo =====
+
+// só as fontes do Google são de outra origem e podem ir pro cache
+const ehFonte = (url) => url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -50,13 +55,10 @@ self.addEventListener('fetch', (event) => {
   // o chat (/chat/, também dentro do iframe do site) tem o próprio SW;
   // antes dele instalar, vai direto pra rede (e nunca vira o "/index.html" do cache)
   if (url.origin === self.location.origin && url.pathname.startsWith('/chat/')) return;
-  // nem as rotas do chat na API (mensagens, mídia com token, socket.io): rede direta, sem cache
-  if (url.origin !== self.location.origin && (url.pathname.startsWith('/chat/') || url.pathname.startsWith('/socket.io/'))) return;
-
-  // não cacheia requests pra outras origens (luana-api, fonts.googleapis)
-  // mas tenta network-first com fallback cache
+  // outra origem: só as fontes passam pelo SW. A API (e qualquer outra coisa)
+  // vai direto pra rede, sem cache — nada autenticado no Cache Storage
   if (url.origin !== self.location.origin) {
-    event.respondWith(networkFirst(req));
+    if (ehFonte(url)) event.respondWith(networkFirst(req));
     return;
   }
 
