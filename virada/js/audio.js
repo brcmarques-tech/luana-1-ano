@@ -1,4 +1,4 @@
-// ÁUDIO da virada: música (elementos <audio>, crossfade por volume) + efeitos
+// ÁUDIO da virada: música (elementos <audio> → GainNode, crossfade por ganho) + efeitos
 // (Web Audio: sons reais decodificados UMA vez, crepitar sintetizado).
 //
 // Navegador não deixa tocar nada antes de um gesto: `destravar()` é chamado no
@@ -27,7 +27,9 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ---------------------------------------------------------------- destravar
 export function destravar() {
-  if (destravado && ctx?.state === 'running') return;
+  // iPhone: sem isso o Web Audio fica MUDO com a chave de silencioso ligada
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* sem audioSession */ }
+  if (destravado && ctx?.state === 'running') { rotearMusica(); return; }
   try {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -42,7 +44,8 @@ export function destravar() {
       mestre.connect(saidaMudo);
       saidaMudo.connect(ctx.destination);
     }
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (ctx.state !== 'running') ctx.resume().then(rotearMusica).catch(() => {});
+    else rotearMusica();
     destravado = true;
     carregarEfeitos();
   } catch { /* sem áudio, segue a vida */ }
@@ -93,8 +96,43 @@ function sintetizarCrepitar(dur, semente) {
 }
 
 // ---------------------------------------------------------------- efeitos
-function saida(vol, pan, longe = 0) {
-  // vol → panner → (lowpass pela distância) → mestre
+// MIXAGEM: cada efeito → ganho → pan → (lowpass da distância) → mestre, e um
+// "envio" pro ECO (convolver com resposta sintetizada: cauda de ~2,6 s + dois
+// rebatimentos nos prédios). Longe = mais abafado, mais atrasado e mais eco.
+let eco = null;
+function pegarEco() {
+  if (eco || !ctx) return eco;
+  try {
+    const sr = ctx.sampleRate, dur = 2.8, n = Math.floor(sr * dur);
+    const ir = ctx.createBuffer(2, n, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        const ruido = Math.random() * 2 - 1;
+        lp += (ruido - lp) * (0.08 + 0.5 * Math.exp(-t * 3)); // escurece com o tempo
+        d[i] = t < 0.02 ? 0 : lp * Math.exp(-t * 2.2) * 0.9;
+      }
+      // rebatimentos (eco da cidade), um pouco diferentes em cada lado
+      for (const [tt, a] of [[0.34 + ch * 0.03, 0.35], [0.78 - ch * 0.04, 0.2]]) {
+        const i0 = Math.floor(tt * sr);
+        for (let j = 0; j < sr * 0.05 && i0 + j < n; j++) d[i0 + j] += (Math.random() * 2 - 1) * a * Math.exp(-j / (sr * 0.012));
+      }
+    }
+    const conv = ctx.createConvolver();
+    conv.buffer = ir;
+    const ret = ctx.createGain();
+    ret.gain.value = 0.42;
+    conv.connect(ret);
+    ret.connect(mestre);
+    eco = conv;
+  } catch { eco = null; }
+  return eco;
+}
+
+function saida(vol, pan, longe = 0, { envio = 0, corte = 0 } = {}) {
+  // vol → panner → (lowpass pela distância) → mestre (+ envio pro eco)
   const g = ctx.createGain();
   g.gain.value = vol;
   let ult = g;
@@ -104,47 +142,70 @@ function saida(vol, pan, longe = 0) {
     ult.connect(p);
     ult = p;
   }
-  if (longe > 0.05) {
+  const fc = corte || (longe > 0.05 ? 16000 - longe * 13500 : 0); // longe = mais abafado
+  if (fc) {
     const f = ctx.createBiquadFilter();
     f.type = 'lowpass';
-    f.frequency.value = 16000 - longe * 13500; // longe = mais abafado
+    f.frequency.value = fc;
     ult.connect(f);
     ult = f;
   }
   ult.connect(mestre);
+  if (envio > 0 && pegarEco()) {
+    const e = ctx.createGain();
+    e.gain.value = envio;
+    ult.connect(e);
+    e.connect(eco);
+  }
   return g;
 }
 
-function tocarBuffer(buf, { vol = 1, pan = 0, rate = 1, quando = 0, longe = 0, offset = 0 } = {}) {
+function tocarBuffer(buf, { vol = 1, pan = 0, rate = 1, quando = 0, longe = 0, offset = 0, envio = 0, corte = 0 } = {}) {
   if (!audioPronto() || !buf) return;
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate;
-  src.connect(saida(vol, pan, longe));
+  src.connect(saida(vol, pan, longe, { envio, corte }));
   src.start(ctx.currentTime + Math.max(0, quando), offset);
 }
 
 /**
- * Explosão: tamanho 0..1 (peso do boom), longe 0..1 (som chega atrasado e abafado),
- * x 0..1 na tela (pan).
+ * Explosão: tamanho 0..1 (peso do boom), longe 0..1 (som chega atrasado, abafado
+ * e com mais eco), x 0..1 na tela (pan), tipo (muda o "depois" do estouro).
  */
-export function boom({ tamanho = 0.6, longe = 0.3, x = 0.5, crepita = 0.5 } = {}) {
+export function boom({ tamanho = 0.6, longe = 0.3, x = 0.5, crepita = 0.5, tipo = '' } = {}) {
   if (!audioPronto()) return;
   const grande = tamanho > 0.55;
   const buf = grande ? buffers.boomGrande : (Math.random() < 0.5 ? buffers.boomSeco : buffers.boomGrande);
   const atraso = longe * 0.32; // luz antes do som
-  const vol = (0.35 + tamanho * 0.75) * (1 - longe * 0.6);
-  const rate = grande ? rnd(0.78, 1.0) : rnd(0.95, 1.35);
-  tocarBuffer(buf, { vol, pan: (x - 0.5) * 1.4, rate, quando: atraso, longe });
+  const vol = (0.28 + tamanho * 0.62) * (1 - longe * 0.55); // pico medido +0,2 dBTP com 0,32+0,72: baixado ~1,5 dB
+  const rate = grande ? rnd(0.8, 1.0) : rnd(0.95, 1.3);
+  const pan = (x - 0.5) * 1.4;
+  const envio = 0.18 + longe * 0.5;
+  tocarBuffer(buf, { vol, pan, rate, quando: atraso, longe, envio });
+  // os grandões ganham um "peito" grave por baixo (sente no celular com fone)
+  if (tamanho > 0.8 && buffers.boomGrande) {
+    tocarBuffer(buffers.boomGrande, { vol: vol * 0.55, pan: pan * 0.5, rate: rnd(0.55, 0.65), quando: atraso + 0.01, corte: 260, envio: 0.1 });
+  }
   if (crepita > 0 && crepitares.length) {
-    const c = crepitares[Math.floor(Math.random() * crepitares.length)];
-    tocarBuffer(c, {
-      vol: 0.22 * crepita * (1 - longe * 0.5),
+    const pega = () => crepitares[Math.floor(Math.random() * crepitares.length)];
+    const chuva = tipo === 'salgueiro' || tipo === 'palmeira';
+    // salgueiro/palmeira: chiado comprido e grave das brasas caindo; glitter/texto: estalinho denso
+    tocarBuffer(pega(), {
+      vol: (chuva ? 0.2 : 0.24) * crepita * (1 - longe * 0.5),
       pan: (x - 0.5) * 1.2,
-      rate: rnd(0.85, 1.25),
-      quando: atraso + rnd(0.25, 0.55), // crepita quando as estrelas já abriram
+      rate: chuva ? rnd(0.62, 0.75) : rnd(0.9, 1.25),
+      quando: atraso + (chuva ? rnd(0.45, 0.7) : rnd(0.25, 0.5)),
       longe: longe * 0.5,
+      envio: 0.12,
     });
+    if (tipo === 'glitter' || tipo === 'texto' || tipo === 'crisantemo') {
+      // segunda camada, mais aberta no estéreo e atrasada (o brilho "espalha")
+      tocarBuffer(pega(), {
+        vol: 0.16 * crepita, pan: -(x - 0.5) * 1.2 + (Math.random() - 0.5) * 0.6,
+        rate: rnd(1.05, 1.35), quando: atraso + rnd(0.6, 0.9), longe: longe * 0.5, envio: 0.15,
+      });
+    }
   }
 }
 
@@ -172,22 +233,40 @@ export function riserAte(msAteZero) {
 }
 export function pararRiser() { try { riserSrc?.stop(); } catch { /* já parou */ } riserSrc = null; }
 
-/** batida grave de cada segundo da contagem (sintetizada) */
+/** batida de cada segundo da contagem: um CORAÇÃO (tum-tum), mais forte no fim */
 export function batida(forte = false) {
   if (!audioPronto()) return;
   const t = ctx.currentTime;
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(forte ? 110 : 85, t);
-  o.frequency.exponentialRampToValueAtTime(38, t + 0.25);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(forte ? 0.9 : 0.6, t + 0.008);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
-  o.connect(g);
-  g.connect(mestre);
-  o.start(t);
-  o.stop(t + 0.4);
+  const pancada = (quando, f0, ganho) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f0, quando);
+    o.frequency.exponentialRampToValueAtTime(36, quando + 0.16);
+    g.gain.setValueAtTime(0.0001, quando);
+    g.gain.exponentialRampToValueAtTime(ganho, quando + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, quando + 0.24);
+    o.connect(g);
+    g.connect(mestre);
+    if (pegarEco()) { const e = ctx.createGain(); e.gain.value = 0.12; g.connect(e); e.connect(eco); }
+    o.start(quando);
+    o.stop(quando + 0.3);
+    // "pele": um toque curtinho de ruído grave por cima (dá o corpo do tum)
+    const n = Math.floor(ctx.sampleRate * 0.05);
+    const b = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.18));
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 160;
+    const gn = ctx.createGain();
+    gn.gain.value = ganho * 0.9;
+    src.connect(lp); lp.connect(gn); gn.connect(mestre);
+    src.start(quando);
+  };
+  pancada(t, forte ? 92 : 78, forte ? 0.95 : 0.7);           // tum
+  pancada(t + 0.24, forte ? 76 : 64, forte ? 0.6 : 0.42);    // -tum
 }
 
 // ---------------------------------------------------------------- música
@@ -195,6 +274,7 @@ export function batida(forte = false) {
 const VOL_MUSICA = 0.6;
 const players = [new Audio(), new Audio()];
 players.forEach((a) => { a.preload = 'none'; a.volume = 0; });
+// (vols/ganhos e rotearMusica ficam logo abaixo, junto da rampa)
 let ativo = 0;
 let atualId = null;
 let alvoVol = VOL_MUSICA;
@@ -206,13 +286,41 @@ const avisar = () => ouvintes.forEach((f) => f(estadoMusica()));
 export const aoMudarMusica = (f) => { ouvintes.add(f); return () => ouvintes.delete(f); };
 export const estadoMusica = () => ({ id: atualId, tocando: !players[ativo].paused, titulo: MUSICAS[atualId]?.titulo || '' });
 
+// VOLUME da música: no iPhone `audio.volume` é só leitura (sempre 1) — fade e
+// crossfade por .volume não funcionam lá. Então cada <audio> passa por um GainNode
+// (createMediaElementSource, no MESMO AudioContext dos efeitos) assim que o toque
+// destrava o som; antes disso (ou se der erro) o .volume segue de plano B.
+// `vols` guarda o volume "de verdade" de cada player, valha por onde valer.
+const vols = new Map(players.map((a) => [a, 0]));
+const ganhos = new Map();
+function rotearMusica() {
+  if (!ctx || ctx.state !== 'running' || ganhos.size) return;
+  try {
+    for (const a of players) {
+      const fonte = ctx.createMediaElementSource(a);
+      const g = ctx.createGain();
+      g.gain.value = vols.get(a) ?? 0;
+      fonte.connect(g);
+      g.connect(saidaMudo); // direto na saída: o compressor dos booms não "bombeia" a música
+      ganhos.set(a, g);
+      try { a.volume = 1; } catch { /* iOS: só leitura */ }
+    }
+  } catch { ganhos.clear(); /* fica no .volume */ }
+}
+function aplicarVol(el, v) {
+  vols.set(el, v);
+  const g = ganhos.get(el);
+  if (g) g.gain.setTargetAtTime(v, ctx.currentTime, 0.015);
+  else { try { el.volume = v; } catch { /* iOS */ } }
+}
+
 function rampa(el, para, ms, fim) {
   clearInterval(fades.get(el));
-  const de = el.volume;
+  const de = vols.get(el) ?? 0;
   const t0 = performance.now();
   const id = setInterval(() => {
     const k = Math.min(1, (performance.now() - t0) / ms);
-    el.volume = Math.max(0, Math.min(1, de + (para - de) * k));
+    aplicarVol(el, Math.max(0, Math.min(1, de + (para - de) * k)));
     if (k >= 1) { clearInterval(id); fades.delete(el); fim?.(); }
   }, 40);
   fades.set(el, id);
@@ -248,7 +356,7 @@ export function tocarMusica(id, opts = {}) {
   if (!novo.src.endsWith(m.src.replace('..', ''))) novo.src = m.src;
   novo.preload = 'auto';
   try { if (inicio) novo.currentTime = inicio; } catch { /* metadados ainda não */ }
-  novo.volume = 0;
+  aplicarVol(novo, 0);
   novo.onended = aoAcabar;
   novo.play().then(avisar).catch(() => { pendente = { id, opts }; });
   rampa(novo, alvoVol, fade);
