@@ -101,10 +101,12 @@ html.tabbar-off .app-tabbar {
   contain: strict;
 }
 html.tab-on .app-frames { visibility: visible; pointer-events: auto; }
+/* no iPhone o env(safe-area-*) dentro de iframe é 0: quem desconta o notch/ilha
+   (app instalado, status bar translúcida) é a casca — a faixa fica com o fundo do app */
 .app-frames iframe {
   position: absolute;
-  inset: 0;
-  width: 100%; height: 100%;
+  left: 0; top: env(safe-area-inset-top, 0px);
+  width: 100%; height: calc(100% - env(safe-area-inset-top, 0px));
   border: 0;
   display: block;
   background: #1a0a2e;
