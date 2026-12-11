@@ -4,11 +4,11 @@
 // roda antes do lançamento.
 //
 // Roteiro (~23 s; toque em qualquer lugar avança, "pular ›" encerra):
-//   1. tela escura → "Nós 💛" se forma de partículas douradas; "versão 2.0"
-//   2. "feito pra gente, por mim, pra você 💛"
+//   1. tela escura → "Luana 💛" se forma de partículas douradas; "o seu app, versão 2.0"
+//   2. "fiz cada pedacinho disso pensando em você 💛"
 //   3. a barra de abas de verdade sobe do rodapé e cada aba acende num holofote
 //      (recorte escuro em volta da aba real) com uma frase curta
-//   4. "bem-vinda ao nosso 2027 💛" → o app fica livre
+//   4. "feliz 2027, meu amor. é tudo seu 💛" → o app fica livre
 // Termina na Conversa quando vem da virada (é pra lá que o botão leva: o ano
 // novo continua na nossa conversa) e no Início quando ela abriu o app normal.
 //
@@ -21,16 +21,17 @@
 import { mudo } from './som.js';
 
 const KEY = 'nos.apresentou_2_0';
+const LOGO = 'Luana';
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fraco = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2;
 const root = document.documentElement;
 
 const ABAS = [
-  ['conversa', 'Conversa', 'a nossa conversa, só nossa'],
-  ['mapa', 'Mapa', 'cada lugar nosso no mundo'],
-  ['linha', 'Linha do tempo', 'nossa história, mês a mês'],
-  ['mais', 'Mais', 'e muito mais: lembranças, cartas, jogos…'],
+  ['conversa', 'Conversa', 'aqui é onde eu te falo tudo, a qualquer hora'],
+  ['mapa', 'Mapa', 'cada lugar que a gente for, guardado com foto'],
+  ['linha', 'Linha do tempo', 'todos os nossos meses, desde o primeiro'],
+  ['mais', 'Mais', 'e mais: cartas, lembranças, jogos… explora sem pressa'],
 ];
 
 const jaFoi = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };
@@ -130,22 +131,24 @@ function criarCeu(canvas, nitido) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   // desenho-alvo: texto no vermelho, coração no verde (pra saber a cor de cada ponto)
-  const fs = Math.round(Math.min(W * 0.3, H * 0.16, 150));
-  const hs = fs * 0.62;
+  // o nome dela (pedido do Bruno: o app é pra ela), encolhendo até caber
+  let fs = Math.round(Math.min(W * 0.3, H * 0.16, 150));
+  const medir = (c) => { c.font = `700 ${fs}px Caveat, cursive`; return c.measureText(LOGO).width + fs * 0.16 + fs * 0.62; };
   const off = document.createElement('canvas');
   off.width = W;
   off.height = H;
   const o = off.getContext('2d', { willReadFrequently: true });
-  o.font = `700 ${fs}px Caveat, cursive`;
+  while (medir(o) > W * 0.84 && fs > 40) fs -= 4;
+  const hs = fs * 0.62;
   o.textBaseline = 'middle';
-  const tw = o.measureText('Nós').width;
+  const tw = o.measureText(LOGO).width;
   const gap = fs * 0.16;
   const x0 = (W - (tw + gap + hs)) / 2;
   const cy = Math.round(H * 0.4);
   const hx = x0 + tw + gap + hs / 2;
   const hy = cy + fs * 0.04;
   o.fillStyle = '#f00';
-  o.fillText('Nós', x0, cy);
+  o.fillText(LOGO, x0, cy);
   o.fillStyle = '#0f0';
   coracao(o, hx, hy, hs);
   o.fill();
@@ -177,7 +180,7 @@ function criarCeu(canvas, nitido) {
   n.shadowColor = 'rgba(255, 217, 61, 0.55)';
   n.shadowBlur = 22;
   n.fillStyle = gr;
-  n.fillText('Nós', x0, cy);
+  n.fillText(LOGO, x0, cy);
   n.shadowColor = 'rgba(255, 94, 138, 0.7)';
   n.fillStyle = '#ff5e8a';
   coracao(n, hx, hy, hs);
@@ -317,7 +320,7 @@ async function rodar({ go, destino }) {
   canvas.setAttribute('aria-hidden', 'true');
   const nitido = el('canvas', 'ap-nitido');
   nitido.setAttribute('aria-hidden', 'true');
-  const versao = el('div', 'ap-versao', 'versão 2.0');
+  const versao = el('div', 'ap-versao', 'o seu app, versão 2.0');
   logo.append(nitido, canvas, versao);
   const frase = el('p', 'ap-frase');
   frase.setAttribute('aria-live', 'polite');
@@ -414,7 +417,7 @@ async function rodar({ go, destino }) {
     // 2. de quem e pra quem
     window.__apresenta.cena = 2;
     logo.classList.add('ap-sobe');
-    mostrarFrase('feito pra gente, por mim, pra você 💛');
+    mostrarFrase('fiz cada pedacinho disso pensando em você 💛');
     await espera(3600);
     if (fim) return;
 
@@ -467,7 +470,7 @@ async function rodar({ go, destino }) {
     logo.classList.remove('ap-sai', 'ap-sobe');
     versao.remove();
     ceu.soChuva();
-    mostrarFrase('bem-vinda ao nosso 2027 💛', 'ap-final');
+    mostrarFrase('feliz 2027, meu amor. é tudo seu 💛', 'ap-final');
     setTimeout(() => { if (!fim) { ceu.explodir(innerWidth / 2, innerHeight * 0.42); tocar(brilho); } }, 350);
     await espera(3400);
   } finally {
