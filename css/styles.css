@@ -4629,6 +4629,9 @@ body.keyboard-open .screen.active {
 
 @media (orientation: landscape) and (max-height: 500px) {
   .landscape-warning { display: flex; }
+  /* o aviso de "gire o celular" é só do Início: deixa a barra de abas à vista e tocável
+     (Conversa, Mapa… funcionam deitado) */
+  .landscape-warning { bottom: var(--tabbar-h, 0px); }
 }
 
 /* ===== skull mode ===== */
