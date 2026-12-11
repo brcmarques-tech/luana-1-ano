@@ -245,17 +245,37 @@ body[data-nivel="mundo"] .pino b { display: none; }
 .salvo { font-size: 12px; color: var(--muted); }
 .salvo.ok { color: #8be7b0; }
 
-.musicas { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-.musicas::-webkit-scrollbar { display: none; }
-.chip {
-  flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; font-size: 13.5px; font-weight: 700;
-  background: rgba(255, 255, 255, .05); color: var(--text-soft); white-space: nowrap;
+.musicas { display: grid; gap: 8px; }
+.mp3-add {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  border: 1.5px dashed rgba(255, 94, 138, .55); border-radius: 16px; padding: 14px; background: rgba(255, 94, 138, .07); color: var(--text);
+  transition: background .15s, border-color .15s, transform .1s;
 }
-.chip.on { background: var(--pink); color: #fff; border-color: transparent; }
-.chip.leve { color: var(--muted); font-weight: 500; }
-.chip.sub { color: var(--yellow); }
-.tocar { border: 0; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; background: rgba(255, 217, 61, .15); color: var(--yellow); }
-.tocar.on { background: var(--yellow); color: var(--bg); }
+.mp3-add:active { transform: scale(.98); }
+.mp3-add b { display: block; font-size: 16px; }
+.mp3-add small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.mp3-ico { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--pink); font-size: 20px; }
+.bloco-musica.soltar .mp3-add, .bloco-musica.soltar .mp3-card { border-color: var(--yellow); background: rgba(255, 217, 61, .12); box-shadow: 0 0 0 4px rgba(255, 217, 61, .12); }
+.mp3-card { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
+.mp3-card.erro { border-color: rgba(255, 110, 110, .6); background: rgba(255, 80, 80, .08); }
+.mp3-play { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--yellow); color: var(--bg); font-size: 18px; font-weight: 700; touch-action: manipulation; }
+.mp3-play.on { background: var(--pink); color: #fff; }
+.mp3-play:active { transform: scale(.94); }
+.mp3-info { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.mp3-nome, .mp3-nome-fixo { width: 100%; min-width: 0; font-weight: 700; font-size: 15px; color: var(--text); }
+.mp3-nome { border: 0; border-bottom: 1px dashed rgba(255, 255, 255, .2); background: transparent; padding: 2px 0; outline: none; border-radius: 0; }
+.mp3-nome:focus { border-bottom-color: var(--yellow); }
+.mp3-nome-fixo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp3-meta { font-size: 12px; color: var(--muted); }
+.mp3-meta .ok { color: #8be7b0; font-weight: 700; }
+.mp3-meta .falhou { color: #ff8a8a; font-weight: 700; }
+.mp3-barra { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.mp3-barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--pink), var(--yellow)); transition: width .15s linear; }
+.mp3-barra.erro i { background: #ff6e6e; }
+.mp3-prog { font-size: 12px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.mp3-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.mp3-acoes .pill { min-height: 36px; padding: 7px 12px; }
+.mp3-aviso { font-size: 13px; color: #ffb3b3; background: rgba(255, 80, 80, .1); border-radius: 12px; padding: 8px 12px; }
 
 .fila-cab { font-size: 13px; color: var(--text-soft); margin-bottom: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
 .fila-cab .falhou { color: #ff8a8a; font-weight: 700; }

@@ -3,13 +3,10 @@
 import * as A from './api.js';
 import { mudo, setMudo, aoMudar } from '../../../js/som.js';
 
-export const NOSSAS = [
-  { id: 'antes-do-primeiro-beijo', t: 'Antes do primeiro beijo' },
-  { id: 'kimi-datta', t: '君だった' },
-  { id: 'cetait-toi', t: "C'était Toi" },
-  { id: 'neoyeosseo', t: '너였어' },
-  { id: 'eto-ty', t: 'Это ты' },
-];
+// lugares antigos que escolheram uma das músicas do app continuam tocando (não dá mais para escolher)
+const NOMES_NOSSAS = {
+  'antes-do-primeiro-beijo': 'Antes do primeiro beijo', 'kimi-datta': '君だった', 'cetait-toi': "C'était Toi", neoyeosseo: '너였어', 'eto-ty': 'Это ты',
+};
 const MAX_FOTO = 40 * 1024 * 1024;
 const MAX_MP3 = 15 * 1024 * 1024;
 const PARALELO = 2;
@@ -99,8 +96,7 @@ function aplicar(place, { manterTexto = true } = {}) {
   desenharMusica();
 }
 
-function salvar(patch, desfazer) {
-  const s = st;
+function salvar(patch, desfazer, s = st) {
   return serial(s, async () => {
     const id = await garantir(s);
     const place = await A.salvarLugar(id, patch);
@@ -153,10 +149,10 @@ export function abrir(root, { info, resumo, empilhar, voltar, toast }) {
       <div class="lg-corpo">
         <label class="campo"><span>título</span>
           <input class="lg-titulo" maxlength="80" placeholder="${esc(nome)} — dê um nome pra esse lugar" autocomplete="off"></label>
-        <section class="bloco">
-          <div class="bloco-cab"><h2>Nossa música</h2><button type="button" class="tocar" data-a="tocar" hidden></button></div>
+        <section class="bloco bloco-musica">
+          <div class="bloco-cab"><h2>Nossa música</h2></div>
           <div class="musicas"></div>
-          <input type="file" class="in-mp3" accept="audio/mpeg,.mp3" hidden>
+          <input type="file" class="in-mp3" accept="audio/mpeg,audio/mp3,.mp3,audio/*" hidden>
         </section>
         <section class="bloco">
           <div class="bloco-cab"><h2>Nosso texto</h2><small class="salvo" aria-live="polite"></small></div>
@@ -191,7 +187,8 @@ export function abrir(root, { info, resumo, empilhar, voltar, toast }) {
   // eventos
   root.onclick = cliques;
   q('.in-fotos').onchange = (e) => { adicionarFotos([...e.target.files]); e.target.value = ''; };
-  q('.in-mp3').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) enviarMp3(f); };
+  q('.in-mp3').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) escolherMp3(f); };
+  ligarSoltar(q('.bloco-musica'));
   ligarCampo(q('.lg-texto'), 'text', 900);
   ligarCampo(q('.lg-titulo'), 'title', 900);
   ligarCapa(q('.capa'));
@@ -241,6 +238,7 @@ function desenharTudo() {
 function fecharAgora() {
   if (!st) return;
   pararMusica(0);
+  if (st.mp3) { st.mp3.fechou = true; URL.revokeObjectURL(st.mp3.url); }
   st.offs.forEach((f) => f());
   st.root.onclick = null;
   st.root.hidden = true;
@@ -254,7 +252,9 @@ function fecharAnimado() {
   // texto pendente: salva já
   for (const k of ['text', 'title']) if (st.pendente?.[k]) { clearTimeout(st.pendente[k]); st.pendente[k] = null; salvarCampo(k); }
   const s = st;
+  if (s.pendente?.mp3Nome) { clearTimeout(s.pendente.mp3Nome); s.pendente.mp3Nome = null; salvarNome(); }
   pararMusica(500);
+  if (s.mp3) { const u = s.mp3.url; setTimeout(() => URL.revokeObjectURL(u), 800); }
   s.offs.forEach((f) => f());
   s.root.classList.remove('aberto');
   st = null;
@@ -271,7 +271,8 @@ function cliques(e) {
   else if (a === 'mais') q('.in-fotos').click();
   else if (a === 'organizar') { st.organizar = !st.organizar; desenharGrade(); }
   else if (a === 'tocar') alternarMusica();
-  else if (a === 'musica') escolherMusica(b.dataset.id);
+  else if (a === 'mp3-retry') tentarMp3DeNovo();
+  else if (a === 'mp3-remover') removerMusica();
   else if (a === 'mp3') q('.in-mp3').click();
   else if (a === 'foto') abrirVisor(b.dataset.id);
   else if (a === 'capa-de') usarComoCapa(b.dataset.id);
@@ -586,26 +587,90 @@ function salvarCampo(campo) {
 }
 function marcarSalvo(t) { const el = q('.salvo'); if (el) { el.textContent = t; el.classList.toggle('ok', t === 'salvo ✓'); } }
 
-// ===================== música =====================
+// ===================== música (um mp3 enviado ali mesmo) =====================
+// Estados do mp3 escolhido (st.mp3): subindo(%) → pronto | erro(motivo, arquivo mantido p/ tentar de novo).
+// Prévia ▶/⏸ toca o arquivo LOCAL (antes e depois de salvar), sem baixar de novo.
+const ehMp3 = (f) => /^audio\/(mpeg|mp3|x-mp3|mpeg3)$/i.test(f.type || '') || /\.mp3$/i.test(f.name || '');
+const semExt = (n) => String(n || '').replace(/\.[a-z0-9]{2,4}$/i, '').trim();
+const fmtDur = (s) => (Number.isFinite(s) && s > 0 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
+
+function musicaHtml() {
+  const m = st.place?.music || null;
+  const x = st.mp3;
+  const aviso = st.mp3Aviso ? `<p class="mp3-aviso" role="alert">${esc(st.mp3Aviso)}</p>` : '';
+  if (!x && !m) {
+    return `<button type="button" class="mp3-add" data-a="mp3"><span class="mp3-ico">🎵</span>
+      <span><b>adicionar música</b><small>MP3 · até 15 MB · toca sozinha quando vocês abrirem este lugar</small></span></button>${aviso}`;
+  }
+  const nossa = !x && m?.kind === 'nossa';
+  const nome = x ? x.nome : nossa ? NOMES_NOSSAS[m.id] || 'Nossa música' : m.name || '';
+  const meta = x
+    ? ['MP3', x.size < 1048576 ? Math.max(1, Math.round(x.size / 1024)) + ' KB' : fmtMB(x.size), fmtDur(x.dur)].filter(Boolean).join(' · ')
+    : nossa ? 'música do app · escolhida antes' : 'MP3';
+  const estado = !x ? '<span class="ok">salva ✓</span>'
+    : x.status === 'pronto' ? '<span class="ok">enviada agora ✓</span>'
+      : x.status === 'erro' ? `<span class="falhou">Falha no envio · ${esc(x.erro)}</span>`
+        : '';
+  const barra = x && x.status !== 'pronto'
+    ? `<div class="mp3-barra${x.status === 'erro' ? ' erro' : ''}"><i style="width:${Math.round(x.pct * 100)}%"></i></div>
+       <small class="mp3-prog">${progressoTxt(x)}</small>` : '';
+  return `<div class="mp3-card ${x ? x.status : 'salva'}">
+      <button type="button" class="mp3-play" data-a="tocar" aria-label="ouvir">▶</button>
+      <div class="mp3-info">
+        ${nossa ? `<b class="mp3-nome-fixo">${esc(nome)}</b>`
+          : `<input class="mp3-nome" maxlength="80" placeholder="nome da música (opcional)" value="${esc(nome)}" autocomplete="off" aria-label="nome da música">`}
+        <small class="mp3-meta">${esc(meta)} ${estado}</small>
+        ${barra}
+      </div>
+    </div>
+    <div class="mp3-acoes">
+      ${x?.status === 'erro' ? '<button type="button" class="pill rosa" data-a="mp3-retry">↻ tentar de novo</button>' : ''}
+      <button type="button" class="pill" data-a="mp3">🔁 trocar</button>
+      <button type="button" class="pill" data-a="mp3-remover">🗑️ remover</button>
+    </div>${aviso}`;
+}
+
+function progressoTxt(x) {
+  if (x.status === 'erro') return `Pausado em ${Math.round(x.pct * 100)}% — o arquivo continua guardado aqui`;
+  const pct = Math.round(x.pct * 100);
+  if (!x.vel || pct >= 100) return `Enviando ${pct}%`;
+  const falta = (x.size * (1 - x.pct)) / x.vel;
+  return `Enviando ${pct}% · faltam ${fmtSeg(falta)} · ${fmtMB(x.vel)}/s`;
+}
+
 function desenharMusica() {
   if (!st) return;
-  const m = st.place?.music || null;
   const box = q('.musicas');
-  const sub = st.subindoMp3;
-  box.innerHTML = NOSSAS.map((n) => `<button type="button" class="chip${m?.kind === 'nossa' && m.id === n.id ? ' on' : ''}" data-a="musica" data-id="${n.id}">🎵 ${esc(n.t)}</button>`).join('')
-    + (m?.kind === 'arquivo' ? `<button type="button" class="chip on" data-a="musica" data-id="arquivo">🎧 ${esc(m.name || 'mp3 de vocês')}</button>` : '')
-    + (sub ? `<span class="chip sub">⬆️ ${esc(sub.nome)} · ${Math.round(sub.pct * 100)}%</span>` : `<button type="button" class="chip" data-a="mp3">⬆️ enviar mp3</button>`)
-    + (m ? '<button type="button" class="chip leve" data-a="musica" data-id="">sem música</button>' : '');
+  if (!box) return;
+  // não perde o que está sendo digitado no nome
+  const ant = box.querySelector('.mp3-nome');
+  const foco = ant && document.activeElement === ant ? { v: ant.value, a: ant.selectionStart, b: ant.selectionEnd } : null;
+  box.innerHTML = musicaHtml();
+  const inp = box.querySelector('.mp3-nome');
+  if (inp) {
+    if (foco) { inp.value = foco.v; inp.focus(); try { inp.setSelectionRange(foco.a, foco.b); } catch { /* nada */ } }
+    inp.oninput = () => mudouNome(inp.value);
+    inp.onblur = () => { if (st?.pendente?.mp3Nome) { clearTimeout(st.pendente.mp3Nome); st.pendente.mp3Nome = null; salvarNome(); } };
+  }
   desenharTocar();
 }
 
+// só a barra e o texto (sem redesenhar o campo do nome)
+function desenharProgresso() {
+  const x = st?.mp3;
+  if (!x) return;
+  const i = q('.mp3-barra i');
+  const t = q('.mp3-prog');
+  if (i) i.style.width = Math.round(x.pct * 100) + '%';
+  if (t) t.textContent = progressoTxt(x);
+}
+
 function desenharTocar() {
-  const b = q('[data-a="tocar"]');
+  const b = q('.mp3-play');
   if (!b) return;
-  const tem = !!st.place?.music;
-  b.hidden = !tem;
   const tocando = st.audio && !st.audio.paused;
-  b.textContent = tocando ? '❚❚ pausar' : '▶ tocar';
+  b.textContent = tocando ? '⏸' : '▶';
+  b.setAttribute('aria-label', tocando ? 'pausar' : 'ouvir');
   b.classList.toggle('on', !!tocando);
 }
 
@@ -625,9 +690,16 @@ function fade(audio, alvo, ms, fim) {
   }, 40);
 }
 
+// o que tocar agora: o arquivo local escolhido (prévia, antes e depois de salvar) ou a música salva do lugar
+function urlDaMusica() {
+  const x = st?.mp3;
+  if (x && (x.status !== 'pronto' || (st.place?.music?.kind === 'arquivo' && st.place.music.key === x.key))) return x.url;
+  return A.musicUrl(st?.place?.music);
+}
+
 function tocarMusica(abrindo = false) {
   if (!st) return;
-  const url = A.musicUrl(st.place?.music);
+  const url = urlDaMusica();
   if (!url) { pararMusica(300); return; }
   if (st.audio && st.tocando === url) {
     if (st.audio.paused) { st.audio.volume = 0; st.audio.play().then(() => fade(st.audio, VOL, 1200)).catch(() => {}); }
@@ -659,45 +731,148 @@ function pararMusica(ms) {
 }
 
 function alternarMusica() {
-  if (!st.audio) { tocarMusica(); return; }
+  if (!st.audio || st.tocando !== urlDaMusica()) { tocarMusica(); return; }
   if (st.audio.paused) { st.audio.volume = 0; st.audio.play().then(() => fade(st.audio, VOL, 600)).catch(() => {}); } else fade(st.audio, 0, 300, () => st?.audio?.pause());
 }
 
-function escolherMusica(id) {
-  const antes = st.place?.music || null;
-  if (id === 'arquivo') { alternarMusica(); return; }
-  const music = id ? { kind: 'nossa', id } : null;
-  st.place ||= { ...st.info, photos: [] };
-  st.place.music = music;
-  desenharMusica();
-  tocarMusica();
-  salvar({ music }, () => { if (st) { st.place.music = antes; desenharMusica(); tocarMusica(); } }).catch(() => {});
+function soltarMp3Local() {
+  const x = st?.mp3;
+  if (!x) return;
+  x.morto = true;
+  if (st.tocando === x.url) pararMusica(0);
+  URL.revokeObjectURL(x.url);
+  st.mp3 = null;
 }
 
-async function enviarMp3(f) {
-  if (!/audio\/mpeg|\.mp3$/i.test(f.type + ' ' + f.name)) { st.toast('Só mp3'); return; }
-  if (f.size > MAX_MP3) { st.toast(`${fmtMB(f.size)} é grande demais (máx 15 MB)`); return; }
-  const s = st;
-  s.subindoMp3 = { nome: f.name.replace(/\.mp3$/i, ''), pct: 0 };
+function escolherMp3(f) {
+  st.mp3Aviso = '';
+  if (!ehMp3(f)) {
+    const ext = (/\.([a-z0-9]{2,4})$/i.exec(f.name || '') || [])[1];
+    st.mp3Aviso = `${ext ? 'Esse arquivo é ' + ext.toUpperCase() : 'Esse arquivo não é MP3'} — aqui só dá para usar MP3.`;
+    desenharMusica();
+    return;
+  }
+  if (f.size > MAX_MP3) {
+    st.mp3Aviso = `Esse MP3 tem ${(f.size / 1048576).toFixed(1).replace(".", ",")} MB — o limite é 15 MB. Escolha uma versão menor (ex.: 128 kbps).`;
+    desenharMusica();
+    return;
+  }
+  if (!f.size) { st.mp3Aviso = 'Esse arquivo está vazio.'; desenharMusica(); return; }
+  const tocavaAntigo = st.audio && !st.audio.paused;
+  soltarMp3Local();
+  const x = { file: f, url: URL.createObjectURL(f), nome: semExt(f.name), size: f.size, dur: NaN, pct: 0, vel: 0, status: 'subindo', erro: '', key: null, tentativas: 0 };
+  st.mp3 = x;
+  // duração (metadados do arquivo local)
+  const meta = new Audio();
+  meta.preload = 'metadata';
+  meta.onloadedmetadata = () => { x.dur = meta.duration; meta.removeAttribute('src'); if (st?.mp3 === x) desenharMusica(); };
+  meta.src = x.url;
   desenharMusica();
+  if (tocavaAntigo || !st.audio) tocarMusica(); // prévia já tocando enquanto sobe
+  enviarMp3(x);
+}
+
+async function enviarMp3(x) {
+  const s = st;
+  x.status = 'subindo';
+  x.erro = '';
+  if (st === s) desenharMusica();
   try {
     let ult = 0;
     const key = await A.enviarArquivo({
-      blob: f, mime: 'audio/mpeg', tipo: 'musica',
-      onProgress: (l, t) => { s.subindoMp3.pct = t ? l / t : 0; if (performance.now() - ult > 150) { ult = performance.now(); if (st === s) desenharMusica(); } },
+      blob: x.file, mime: 'audio/mpeg', tipo: 'musica',
+      onProgress: (l, t, v) => {
+        if (x.morto) return;
+        x.pct = t ? Math.min(1, l / t) : 0;
+        if (v) x.vel = v;
+        if (performance.now() - ult > 120) { ult = performance.now(); if (st === s && s.mp3 === x) desenharProgresso(); }
+      },
     });
-    s.subindoMp3 = null;
-    const music = { kind: 'arquivo', key, name: f.name.replace(/\.mp3$/i, '') };
-    if (st !== s) return;
+    if (x.morto) return; // trocou ou removeu no meio: o servidor apaga o órfão
+    x.key = key;
+    x.pct = 1;
+    x.status = 'pronto';
+    const music = { kind: 'arquivo', key, name: (x.nome || '').trim() || 'Nossa música' };
+    const antes = s.place?.music || null;
+    s.place ||= { ...s.info, photos: [] };
+    s.place.music = music;
+    if (st === s) desenharMusica();
+    salvar({ music }, () => {
+      if (st !== s) return;
+      s.place.music = antes;
+      x.status = 'erro';
+      x.erro = 'não salvou no lugar';
+      desenharMusica();
+    }, s).catch(() => {});
+  } catch (e) {
+    if (x.morto) return;
+    // rede: tenta sozinho de novo (1 s, 3 s); erro do servidor: mostra o motivo
+    if ((e.network || e.status === 0) && x.tentativas < 2) {
+      x.tentativas++;
+      setTimeout(() => { if (!x.morto) enviarMp3(x); }, x.tentativas === 1 ? 1000 : 3000);
+      return;
+    }
+    x.status = 'erro';
+    x.erro = e.network || e.status === 0 ? 'conexão perdida' : e.message || 'erro';
+    if (st === s) desenharMusica();
+  }
+}
+
+function tentarMp3DeNovo() {
+  const x = st?.mp3;
+  if (!x || x.status !== 'erro') return;
+  if (x.key) { // subiu, só não salvou no lugar
+    x.status = 'pronto';
+    const music = { kind: 'arquivo', key: x.key, name: (x.nome || '').trim() || 'Nossa música' };
     st.place ||= { ...st.info, photos: [] };
     st.place.music = music;
     desenharMusica();
-    tocarMusica();
-    salvar({ music }).catch(() => {});
-  } catch (e) {
-    s.subindoMp3 = null;
-    if (st === s) { desenharMusica(); st.toast('O mp3 não subiu: ' + (e.network ? 'conexão perdida' : e.message)); }
+    salvar({ music }, () => { if (st) { x.status = 'erro'; x.erro = 'não salvou no lugar'; desenharMusica(); } }).catch(() => {});
+    return;
   }
+  x.tentativas = 0;
+  enviarMp3(x);
+}
+
+function removerMusica() {
+  const antes = st.place?.music || null;
+  const x = st.mp3;
+  pararMusica(300);
+  if (x) { x.morto = true; setTimeout(() => URL.revokeObjectURL(x.url), 600); st.mp3 = null; }
+  st.mp3Aviso = '';
+  if (!antes) { desenharMusica(); return; }
+  st.place.music = null;
+  desenharMusica();
+  salvar({ music: null }, () => { if (st) { st.place.music = antes; desenharMusica(); } }).catch(() => {});
+}
+
+// nome (opcional): salva sozinho, com debounce
+function mudouNome(v) {
+  if (!st) return;
+  if (st.mp3) st.mp3.nome = v;
+  st.pendente ||= {};
+  clearTimeout(st.pendente.mp3Nome);
+  st.pendente.mp3Nome = setTimeout(() => { if (st) { st.pendente.mp3Nome = null; salvarNome(); } }, 900);
+}
+function salvarNome() {
+  const m = st?.place?.music;
+  if (!m || m.kind !== 'arquivo') return; // ainda subindo: o nome vai junto quando terminar
+  const inp = q('.mp3-nome');
+  const name = ((inp ? inp.value : st.mp3?.nome) || '').trim() || 'Nossa música';
+  if (name === m.name) return;
+  const antes = m;
+  st.place.music = { ...m, name };
+  salvar({ music: st.place.music }, () => { if (st) { st.place.music = antes; desenharMusica(); } }).catch(() => {});
+}
+
+// PC: arrastar um mp3 por cima do bloco da música
+function ligarSoltar(el) {
+  let n = 0;
+  const liga = (on) => { el.classList.toggle('soltar', on); const t = el.querySelector('.mp3-add b'); if (t) t.textContent = on ? 'solte para enviar' : 'adicionar música'; };
+  el.addEventListener('dragenter', (e) => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); n++; liga(true); });
+  el.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+  el.addEventListener('dragleave', () => { if (--n <= 0) { n = 0; liga(false); } });
+  el.addEventListener('drop', (e) => { e.preventDefault(); n = 0; liga(false); const f = e.dataTransfer?.files?.[0]; if (f && st) escolherMp3(f); });
 }
 
 // ===================== visor (tela cheia com zoom) =====================
