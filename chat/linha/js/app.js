@@ -112,11 +112,34 @@ function faixaDeMeses() {
   let fim = mesAtual();
   for (const m of Mo.M.lista) {
     if (m.month < ini) ini = m.month;
-    if (m.month > fim) fim = m.month;
   }
   const out = [];
   for (let ym = ini; ym <= fim; ym = proxMes(ym)) out.push(ym);
   return out;
+}
+
+// carrega aos poucos (pedido do Bruno): abre com os meses mais recentes e vai trazendo mais ao rolar para baixo
+const LOTE_MESES = 4;
+let limiteMeses = LOTE_MESES;
+let sentinela = null;
+function ligarSentinela(ol, temMais) {
+  if (!sentinela) {
+    sentinela = document.createElement('div');
+    sentinela.className = 'linha-mais';
+    sentinela.setAttribute('aria-hidden', 'true');
+    sentinela.innerHTML = '<span></span><span></span><span></span>';
+    new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting) && !sentinela.hidden) { limiteMeses += LOTE_MESES; pintar(); }
+    }, { rootMargin: '120px 0px' }).observe(sentinela);
+  }
+  if (sentinela.previousElementSibling !== ol) ol.after(sentinela);
+  sentinela.hidden = !temMais;
+}
+
+// mês fora do que já carregou (ex.: marcou um momento antigo): carrega até ele
+function garantirMes(ym) {
+  const i = faixaDeMeses().reverse().indexOf(ym);
+  if (i >= limiteMeses) { limiteMeses = i + 1; pintar(); }
 }
 
 function pintar() {
@@ -131,7 +154,9 @@ function pintar() {
   for (const l of porMes.values()) l.reverse();
   const quer = [];
   let anoAnt = null;
-  for (const ym of faixaDeMeses().reverse()) {
+  const meses = faixaDeMeses().reverse(); // o mês atual sempre primeiro
+  const visiveis = meses.slice(0, limiteMeses);
+  for (const ym of visiveis) {
     const ano = ym.slice(0, 4);
     if (ano !== anoAnt) { quer.push({ chave: 'a' + ano, tipo: 'ano', ano }); anoAnt = ano; }
     quer.push({ chave: 'm' + ym + (porMes.has(ym) ? '' : '-v'), tipo: porMes.has(ym) ? 'mes' : 'vazio', ym, ms: porMes.get(ym) || [] });
@@ -164,6 +189,7 @@ function pintar() {
   for (const [k, el] of nos) if (!vivos.has(k)) { el.remove(); nos.delete(k); }
   const ids = new Set(Mo.M.lista.map((m) => m.id));
   for (const [id, el] of cartoes) if (!ids.has(id)) { el.remove(); cartoes.delete(id); }
+  ligarSentinela(ol, meses.length > visiveis.length);
   pintarContador();
   pintarSemente();
 }
@@ -226,29 +252,18 @@ async function carregarMarcos() {
 const ehMarco = (m, x) => m.clientId === x.clientId || (m.month === x.month && m.title === x.title);
 const marcoJaExiste = (x) => Mo.M.lista.some((m) => ehMarco(m, x));
 
+// os marcos do site de 1 ano já vêm na linha (pedido do Bruno): com a linha vazia, entram sozinhos,
+// uma vez (idempotente pelo clientId — se os dois abrirem juntos, não duplica). Sem botão de importar.
+let semeou = false;
 async function pintarSemente() {
   const box = $('semente');
-  if (!Mo.M.carregado) { box.hidden = true; return; }
-  const ms = await carregarMarcos();
-  // só aparece com a linha vazia (ou só com marcos importados daqui)
-  const soMarcos = Mo.M.lista.every((m) => ms.some((x) => ehMarco(m, x)));
-  const faltam = soMarcos ? ms.filter((x) => !marcoJaExiste(x)) : [];
-  if (!faltam.length) { box.hidden = true; box.innerHTML = ''; return; }
-  const sig = faltam.map((x) => x.clientId).join(',') + importando;
-  if (box._sig === sig && !box.hidden) return;
-  box._sig = sig;
-  box.hidden = false;
-  box.innerHTML = `
-    <h2>Os marcos que a gente já tem 💛</h2>
-    <p>Os ${ms.length} meses do site de 1 ano. Importe com um toque — as fotos vão para o álbum e cada mês vira um momento.</p>
-    <button type="button" class="btn primary largo" data-semente="todos"${importando ? ' disabled' : ''}>${importando ? 'Importando…' : `Importar ${faltam.length === ms.length ? 'os ' + ms.length + ' marcos' : 'os ' + faltam.length + ' que faltam'}`}</button>
-    <ul class="sem-lista">${faltam.map((x) => `
-      <li>${x.foto ? `<img src="${esc(x.foto)}" alt="" loading="lazy" decoding="async" width="56" height="56">` : '<span class="sem-foto">💛</span>'}
-        <div><b>${esc(x.day ? `${x.day} de ${nomeMes(x.month, false)} de ${x.month.slice(0, 4)}` : nomeMes(x.month))}</b><span>${esc(x.title)}</span></div>
-        <button type="button" class="btn mini ghost" data-semente="${esc(x.clientId)}"${importando ? ' disabled' : ''}>importar</button></li>`).join('')}</ul>`;
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  if (semeou || !Mo.M.carregado || Mo.M.lista.length) return;
+  semeou = true;
+  await importar('todos', { quieto: true });
 }
 
-async function importar(qual) {
+async function importar(qual, { quieto = false } = {}) {
   const ms = await carregarMarcos();
   const alvo = ms.filter((x) => !marcoJaExiste(x) && (qual === 'todos' || x.clientId === qual));
   if (!alvo.length) return;
@@ -267,7 +282,7 @@ async function importar(qual) {
     Mo.criar({ clientId: x.clientId, month: x.month, day: x.day, title: x.title, text: x.text, pendentes });
   }
   importando = false;
-  toast(alvo.length > 1 ? `${alvo.length} marcos importados 💛 as fotos estão subindo` : 'Marco importado 💛');
+  if (!quieto) toast(alvo.length > 1 ? `${alvo.length} marcos importados 💛 as fotos estão subindo` : 'Marco importado 💛');
 }
 
 // ===================== formulário (novo / editar) =====================
@@ -360,6 +375,7 @@ function abrirForm({ momento = null, mes = mesAtual() } = {}) {
       if (m) Mo.editar(m, { ...dados, fotos: prontas, pendentes });
       else {
         const novo = Mo.criar({ ...dados, fotos: prontas, pendentes });
+        garantirMes(dados.month);
         requestAnimationFrame(() => {
           const c = cartoes.get(novo.id);
           c?.scrollIntoView({ behavior: 'smooth', block: 'center' });
