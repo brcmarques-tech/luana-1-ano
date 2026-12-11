@@ -106,7 +106,7 @@ function rota(method, p, q, b) {
     const lim = Math.min(100, Number(q.get('limit') || 60));
     const antes = q.get('before');
     const todas = [...db.photos].sort((a, c) => (a.createdAt < c.createdAt ? 1 : -1)).filter((x) => !antes || x.createdAt < antes);
-    return { photos: todas.slice(0, lim).map(foto), hasMore: todas.length > lim };
+    return { photos: todas.slice(0, lim).map(foto), hasMore: todas.length > lim, total: db.photos.length };
   }
   if (method === 'POST' && p === '/nos/photos/upload-url') {
     if (!['image/jpeg', 'image/webp'].includes(b.mime)) throw new ApiError(400, 'tipo não aceito');

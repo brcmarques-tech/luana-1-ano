@@ -2,7 +2,7 @@
 // Grade virtualizada, miniatura borrada enquanto carrega, envio com fila de 2, tela cheia com zoom,
 // seleção múltipla (toque longo) para apagar ou mandar para um momento da linha do tempo.
 import {
-  $, S, esc, api, partir, toast, fotoSrc, midiaChatSrc, confirmar, mesDe, nomeMes, nomeDe, cache, aoAtualizar, EMBED,
+  $, S, esc, api, partir, toast, fotoSrc, baixarFoto, midiaChatSrc, confirmar, mesDe, nomeMes, nomeDe, cache, aoAtualizar, EMBED,
 } from './nucleo.js';
 import { criarFila, textoProgresso, ligarSoltar, recusa } from './envio.js';
 import { criarGrade } from './grade.js';
@@ -10,7 +10,7 @@ import { abrirVisor } from './visor.js';
 import * as Mo from './momentos.js';
 
 const PAG = 60;
-const A = { fotos: [], hasMore: true, carregando: false, erro: null, carregou: false };
+const A = { fotos: [], hasMore: true, carregando: false, erro: null, carregou: false, total: null };
 const C = { msgs: [], oldestAt: null, hasMore: true, carregando: false, iniciou: false, erro: null };
 let aba = 'album';
 let grade = null;
@@ -31,6 +31,7 @@ function montar() {
       <button class="btn ghost" id="b-camera" type="button" aria-label="Tirar foto">📷</button>
       <span class="dica">JPG, PNG, WEBP ou HEIC · ficam para sempre<span class="so-pc"> · ou solte aqui</span></span>
     </div>
+    <p class="total-album" id="total-album" aria-live="polite"></p>
     <p class="dica-chat" id="dica-chat" hidden>As fotos e vídeos da conversa somem com o tempo. Guarde no álbum as que quiser para sempre 💛</p>
     <div id="fila" class="fila" hidden></div>
     <div id="grade-host"></div>
@@ -113,7 +114,7 @@ function celula(it) {
     return `<button class="cel${it.type === 'video' ? ' video' : ''}" data-id="${esc(it.id)}" aria-label="${it.type === 'video' ? 'Vídeo' : 'Foto'} da conversa de ${esc(nomeDe(it.author))}">${th}${img}${it.type === 'video' ? '<span class="cel-play">▶</span>' : ''}${exp ? `<span class="cel-exp${exp <= 1 ? ' urgente' : ''}">${exp <= 1 ? 'hoje' : exp + ' d'}</span>` : ''}</button>`;
   }
   const th = it.thumb ? `<img class="cel-th" src="${esc(it.thumb)}" alt="" aria-hidden="true">` : '';
-  return `<button class="cel${sel}" data-id="${esc(it.id)}" aria-label="Foto de ${esc(nomeDe(it.createdBy))}, ${esc(nomeMes(it.mes))}">${th}<img class="cel-img" loading="lazy" decoding="async" src="${esc(fotoSrc(it))}" alt="" onload="this.classList.add('ok')" onerror="this.remove()"><span class="cel-check" aria-hidden="true"></span></button>`;
+  return `<button class="cel${sel}" data-id="${esc(it.id)}" aria-label="Foto de ${esc(nomeDe(it.createdBy))}, ${esc(nomeMes(it.mes))}">${th}<img class="cel-img" loading="lazy" decoding="async" src="${esc(fotoSrc(it, { w: 400 }))}" alt="" onload="this.classList.add('ok')" onerror="this.remove()"><span class="cel-check" aria-hidden="true"></span></button>`;
 }
 
 let pintarPedido = 0;
@@ -127,7 +128,14 @@ function pintar() {
   });
 }
 
+function pintarTotal() {
+  const el = $('total-album');
+  if (!el) return;
+  el.hidden = aba !== 'album' || A.total == null;
+  if (A.total != null) el.textContent = A.total === 1 ? '1 foto guardada 💛' : `${A.total.toLocaleString('pt-BR')} fotos guardadas 💛`;
+}
 function pintarRodape(n) {
+  pintarTotal();
   const R = aba === 'album' ? A : C;
   let h = '';
   if (R.erro && !R.carregando) h = `<div class="vazio"><div class="grande">📡</div><p>Sem conexão agora.</p><button class="btn ghost" data-tentar>Tentar de novo</button></div>`;
@@ -152,6 +160,7 @@ async function carregarInicio() {
   try {
     const r = await api(`/nos/photos?limit=${PAG}`);
     const pag = r.photos || [];
+    if (Number.isFinite(r.total)) A.total = r.total;
     const maisVelha = pag.length ? pag[pag.length - 1].createdAt : null;
     const resto = maisVelha && r.hasMore ? A.fotos.filter((p) => p.createdAt < maisVelha) : [];
     A.fotos = [...pag, ...resto];
@@ -179,6 +188,7 @@ async function carregarMais(forcar = false) {
     const tem = new Set(A.fotos.map((p) => p.id));
     A.fotos.push(...(r.photos || []).filter((p) => !tem.has(p.id)));
     A.hasMore = !!r.hasMore;
+    if (Number.isFinite(r.total)) A.total = r.total;
   } catch (e) {
     A.erro = e;
   } finally {
@@ -233,7 +243,7 @@ let esconderFilaT = null;
 function aoMudarEnvio(it) {
   if (it.estado === 'pronto' && it.foto && !it._entrou) {
     it._entrou = true;
-    if (!A.fotos.some((p) => p.id === it.foto.id)) A.fotos.unshift(it.foto);
+    if (!A.fotos.some((p) => p.id === it.foto.id)) { A.fotos.unshift(it.foto); if (A.total != null) A.total++; }
     guardarCache();
   }
   // progresso: só a célula muda (a grade não é refeita a cada %)
@@ -380,6 +390,7 @@ async function apagarFotos(fotos) {
   const rs = await Promise.allSettled(minhas.map((p) => api('/nos/photos/' + encodeURIComponent(p.id), { method: 'DELETE' })));
   const falhas = minhas.filter((_, k) => rs[k].status === 'rejected');
   for (const p of minhas) if (!falhas.includes(p)) Mo.esquecerFoto(p.id);
+  if (A.total != null) A.total = Math.max(0, A.total - (minhas.length - falhas.length));
   if (falhas.length) {
     const volta = new Set(falhas.map((p) => p.id));
     A.fotos = antes.filter((p) => !ids.has(p.id) || volta.has(p.id));
@@ -421,7 +432,7 @@ function abrir(id) {
       indice: k,
       aoFechar: () => { visor = null; },
       acoes: (it) => [
-        { id: 'baixar', icone: '⬇', rotulo: 'baixar', onClick: () => baixar(it.src, `nos-${it.foto.id}.jpg`) },
+        { id: 'baixar', icone: '⬇', rotulo: 'baixar', onClick: () => baixarFoto(it.foto, `nos-${it.foto.id}.jpg`) },
         { id: 'momento', icone: '📅', rotulo: 'usar numa data', onClick: () => Mo.mandarParaMomento([it.foto]) },
         ...(it.foto.createdBy === S.me ? [{
           id: 'apagar', icone: '🗑', rotulo: 'apagar',

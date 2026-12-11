@@ -76,6 +76,20 @@ export function fazerMiniatura(fonte, w, h) {
   return null;
 }
 
+/** versão média (~400 px no lado maior, webp; jpg se o navegador não fizer webp) ≤ 1 MB — grade e carrosséis. */
+async function fazerMedia(img, w0, h0) {
+  try {
+    const k = Math.min(1, 400 / Math.max(w0, h0));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w0 * k));
+    c.height = Math.max(1, Math.round(h0 * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let b = await new Promise((r) => c.toBlob(r, 'image/webp', 0.8));
+    if (!b || b.type !== 'image/webp') b = await paraBlob(c, 0.8);
+    return b && b.size <= 1024 * 1024 ? b : null;
+  } catch { return null; }
+}
+
 /** comprime no aparelho: ≤ 2000 px, JPEG 0,85. */
 export async function prepararFoto(file) {
   const url = URL.createObjectURL(file);
@@ -96,7 +110,7 @@ export async function prepararFoto(file) {
     // JPEG pequeno que já cabe: manda o original se ele for menor
     if (k === 1 && /jpe?g/i.test(file.type) && file.size < (blob?.size || Infinity)) blob = file;
     if (!blob) throw new Error('não deu para comprimir');
-    return { blob, width: w, height: h, thumb: fazerMiniatura(img, w0, h0), takenAt: await dataDaFoto(file) };
+    return { blob, width: w, height: h, media: await fazerMedia(img, w0, h0), thumb: fazerMiniatura(img, w0, h0), takenAt: await dataDaFoto(file) };
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -151,12 +165,26 @@ export function criarFila({ paralelo = 2, aoMudar = () => {} } = {}) {
         it.chave = alvo.key;
         window.__mock?.guardarBlob?.(alvo.key, it.prep.blob);
       }
+      // versão média: um segundo upload-url; se falhar, a foto sobe sem ela (a grade cai na original)
+      if (it.prep.media && !it.chaveMedia && !it.semMedia) {
+        try {
+          const m = it.prep.media;
+          const alvoM = await api('/nos/photos/upload-url', { method: 'POST', body: { mime: m.type || 'image/jpeg', size: m.size } });
+          if (MOCK && params.get('put') !== 'rede') await new Promise((r) => setTimeout(r, 60));
+          else await uploadXHR({ url: alvoM.uploadUrl, method: alvoM.method || 'PUT', headers: alvoM.headers, body: m });
+          it.chaveMedia = alvoM.key;
+        } catch (e) {
+          if (e.network || e.status === 0) throw e; // rede: o retry tenta de novo só a média
+          it.semMedia = true;
+        }
+      }
       it.estado = 'salvando';
       it.pct = 100;
       mudou(it);
       const corpo = { key: it.chave, width: it.prep.width, height: it.prep.height };
       if (it.prep.thumb) corpo.thumb = it.prep.thumb;
       if (it.prep.takenAt) corpo.takenAt = it.prep.takenAt;
+      if (it.chaveMedia) corpo.thumbKey = it.chaveMedia;
       const r = await api('/nos/photos', { method: 'POST', body: corpo });
       it.foto = r.photo;
       it.estado = 'pronto';

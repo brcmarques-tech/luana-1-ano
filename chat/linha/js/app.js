@@ -1,7 +1,7 @@
 // Linha do tempo do casal: de 17/06/2025 até hoje, por ano e mês.
 // Momentos com fotos (carrossel + tela cheia com zoom), selo do lugar do mapa,
 // adicionar/editar/apagar à mão (fotos com fila de envio), e os marcos do site como semente.
-import { $, S, esc, partir, toast, fotoSrc, folha, confirmar, nomeMes, mesAtual, proxMes, diasJuntos, nomeDe, avatarSrc, EMBED } from '../../fotos/js/nucleo.js';
+import { $, S, esc, partir, toast, fotoSrc, baixarFoto, folha, confirmar, nomeMes, mesAtual, proxMes, diasJuntos, nomeDe, avatarSrc, EMBED } from '../../fotos/js/nucleo.js';
 import * as Mo from '../../fotos/js/momentos.js';
 import { criarFila, textoProgresso, ligarSoltar, recusa, ACEITA } from '../../fotos/js/envio.js';
 import { abrirVisor } from '../../fotos/js/visor.js';
@@ -55,7 +55,7 @@ function slide(p, k) {
     const it = p._up;
     return `<figure class="car-slide" data-k="${k}">${it.previa ? `<img class="full ok" src="${esc(it.previa)}" alt="">` : ''}${overlay(it)}</figure>`;
   }
-  return `<figure class="car-slide" data-k="${k}" data-foto="${esc(p.id)}">${p.thumb ? `<img class="th" src="${esc(p.thumb)}" alt="" aria-hidden="true">` : ''}<img class="full" src="${esc(fotoSrc(p))}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="this.remove()"></figure>`;
+  return `<figure class="car-slide" data-k="${k}" data-foto="${esc(p.id)}">${p.thumb ? `<img class="th" src="${esc(p.thumb)}" alt="" aria-hidden="true">` : ''}<img class="full" src="${esc(fotoSrc(p, { w: 400 }))}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="this.remove()"></figure>`;
 }
 function cartaoHtml(m) {
   const n = m.photos.length;
@@ -220,7 +220,7 @@ async function carregarMarcos() {
   return marcos;
 }
 
-// a API não devolve o clientId: um marco já existe se tem momento no mesmo mês com o mesmo título
+// marco já importado: mesmo clientId (a API devolve); mês + título só como reserva para dados antigos
 const ehMarco = (m, x) => m.clientId === x.clientId || (m.month === x.month && m.title === x.title);
 const marcoJaExiste = (x) => Mo.M.lista.some((m) => ehMarco(m, x));
 
@@ -309,7 +309,7 @@ function abrirForm({ momento = null, mes = mesAtual() } = {}) {
     const box = el.querySelector('#form-fotos');
     const pintarFotos = () => {
       box.innerHTML = fotos.map((x, k) => {
-        if (x.foto) return `<div class="ff" data-k="${k}">${x.foto.thumb ? `<img class="th" src="${esc(x.foto.thumb)}" alt="">` : ''}<img src="${esc(fotoSrc(x.foto))}" alt="" loading="lazy" onload="this.classList.add('ok')"><button type="button" class="ff-x" data-tirar="${k}" aria-label="Tirar esta foto">✕</button></div>`;
+        if (x.foto) return `<div class="ff" data-k="${k}">${x.foto.thumb ? `<img class="th" src="${esc(x.foto.thumb)}" alt="">` : ''}<img src="${esc(fotoSrc(x.foto, { w: 400 }))}" alt="" loading="lazy" onload="this.classList.add('ok')"><button type="button" class="ff-x" data-tirar="${k}" aria-label="Tirar esta foto">✕</button></div>`;
         const it = x.it;
         return `<div class="ff" data-k="${k}">${it.previa ? `<img class="ok" src="${esc(it.previa)}" alt="">` : ''}${overlay(it)}<span class="ff-info" data-info="${esc(it.id)}">${esc(textoProgresso(it))}</span><button type="button" class="ff-x" data-tirar="${k}" aria-label="Tirar esta foto">✕</button></div>`;
       }).join('') || '<p class="ff-vazio">Nenhuma foto ainda — toque em Galeria ou Câmera (ou solte aqui).</p>';
@@ -405,17 +405,7 @@ function abrirFotos(m, k) {
     indice: i,
     acoes: (it) => [{
       id: 'baixar', icone: '⬇', rotulo: 'baixar',
-      onClick: async () => {
-        try {
-          const r = await fetch(it.src);
-          const b = await r.blob();
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(b);
-          a.download = `nos-${it.foto.id}.jpg`;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        } catch { window.open(it.src, '_blank', 'noopener'); }
-      },
+      onClick: () => baixarFoto(it.foto, `nos-${it.foto.id}.jpg`),
     }],
   });
 }

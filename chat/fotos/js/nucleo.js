@@ -64,11 +64,29 @@ export function api(path, opts) {
   return mockApi ? mockApi(path, opts) : pedidoReal(path, opts);
 }
 
-/** endereço da foto permanente (img não manda header: vai ?k=). */
-export function fotoSrc(p) {
+/** endereço da foto permanente (img não manda header: vai ?k=).
+ *  opc.w = 400 → versão média feita no celular (o servidor cai na original se não houver);
+ *  opc.baixar → attachment. */
+export function fotoSrc(p, opc = {}) {
   if (!p) return '';
   if (p._src) return p._src; // mock / prévia local
-  return `${API_URL}/nos/photos/${encodeURIComponent(p.id)}?k=${encodeURIComponent(S.token)}`;
+  return `${API_URL}/nos/photos/${encodeURIComponent(p.id)}?k=${encodeURIComponent(S.token)}${opc.w ? '&w=' + opc.w : ''}${opc.baixar ? '&download=1' : ''}`;
+}
+/** baixa uma foto: na API, ?download=1 já vem como attachment; no mock, blob. */
+export async function baixarFoto(p, nome) {
+  const a = document.createElement('a');
+  a.download = nome;
+  if (!p._src) {
+    a.href = fotoSrc(p, { baixar: true });
+    document.body.append(a); a.click(); a.remove();
+    return;
+  }
+  try {
+    const b = await (await fetch(p._src)).blob();
+    a.href = URL.createObjectURL(b);
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch { window.open(p._src, '_blank', 'noopener'); }
 }
 /** mídia do chat (expira). */
 export function midiaChatSrc(m, baixar = false) {
