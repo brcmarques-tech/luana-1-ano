@@ -115,9 +115,12 @@ export const holdUntilSunday = async () => {
 
     const stopSong = () => {
       unlockEvents.forEach((ev) => document.removeEventListener(ev, startSong));
+      // conta os passos: no iPhone o volume é só leitura (fica 1), então
+      // esperar song.volume chegar a 0 nunca pararia a música por cima do vídeo
+      let passos = 0;
       const fade = setInterval(() => {
         song.volume = Math.max(0, song.volume - 0.05);
-        if (song.volume === 0) { clearInterval(fade); song.pause(); }
+        if (song.volume === 0 || ++passos >= 10) { clearInterval(fade); song.pause(); }
       }, 60);
     };
 
