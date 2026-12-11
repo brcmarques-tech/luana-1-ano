@@ -41,7 +41,7 @@ h1, h2, p { margin: 0; }
 .pill:active { transform: scale(.95); }
 .pill.rosa { background: var(--pink); border-color: transparent; color: #fff; }
 .pill.rosa:active { background: var(--pink-dark); }
-.pill.redondo { width: 40px; padding: 0; }
+.pill.redondo { width: 44px; padding: 0; }
 .pill.apagado { opacity: .35; pointer-events: none; }
 
 /* ===== mapa ===== */
@@ -193,7 +193,15 @@ body[data-nivel="mundo"] .pino b { display: none; }
   position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px;
   padding: calc(10px + var(--safe-top)) 10px 10px; pointer-events: none;
 }
-.lg-top .pill { pointer-events: auto; }
+.lg-top .pill { pointer-events: auto; min-height: 44px; }
+/* rolou: fundo com desfoque para o título da capa não aparecer por baixo */
+.lg-top::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .2s;
+  background: linear-gradient(180deg, rgba(26, 10, 46, .94) 0, rgba(26, 10, 46, .82) 100%);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .28); border-bottom: 1px solid var(--line);
+}
+.lugar.rolou .lg-top::before { opacity: 1; }
 .lg-trilha {
   flex: 1; min-width: 0; text-align: center; font-size: 12.5px; color: var(--text-soft); text-shadow: 0 1px 3px #000;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

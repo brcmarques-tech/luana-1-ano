@@ -183,6 +183,10 @@ export function abrir(root, { info, resumo, empilhar, voltar, toast }) {
   requestAnimationFrame(() => root.classList.add('aberto'));
   const q = (s) => root.querySelector(s);
   st.q = q;
+  // a barra de cima ganha fundo ao rolar: o título da capa não passa por baixo do "← mapa"
+  root.classList.remove('rolou');
+  const rolo = q('.lg-rolo');
+  rolo.addEventListener('scroll', () => root.classList.toggle('rolou', rolo.scrollTop > 24), { passive: true });
 
   // eventos
   root.onclick = cliques;
