@@ -679,13 +679,37 @@ function desenharMudo() {
   if (b) { b.textContent = mudo() ? '🔇' : '🔊'; b.setAttribute('aria-label', mudo() ? 'ligar o som' : 'desligar o som'); }
 }
 
+// iOS: audio.volume é só leitura (sempre 1). Lá o fade passa por um GainNode do Web Audio —
+// só para arquivo da mesma origem ou blob (fonte de outra origem sem CORS sairia muda pelo Web Audio);
+// nos outros casos no iOS toca sem fade (o mudo global segue pelo muted, do som.js).
+const VOLUME_FIXO = (() => { try { const a = new Audio(); a.volume = 0.5; return a.volume !== 0.5; } catch { return false; } })();
+let actx = null;
+function ligarGanho(a, url) {
+  if (!VOLUME_FIXO) return;
+  try {
+    const u = new URL(url, location.href);
+    if (u.protocol !== 'blob:' && u.origin !== location.origin) return;
+    actx ||= new (window.AudioContext || window.webkitAudioContext)();
+    actx.resume?.().catch(() => {});
+    const g = actx.createGain();
+    g.gain.value = 0;
+    actx.createMediaElementSource(a).connect(g).connect(actx.destination);
+    a._ganho = g;
+  } catch { /* sem Web Audio: toca sem fade */ }
+}
+const lerVol = (a) => (a._ganho ? a._ganho.gain.value : a.volume);
+function porVol(a, v) {
+  if (a._ganho) a._ganho.gain.value = v;
+  else if (!VOLUME_FIXO) a.volume = v;
+}
+
 function fade(audio, alvo, ms, fim) {
   clearInterval(audio._fade);
-  const ini = audio.volume;
+  const ini = lerVol(audio);
   const t0 = performance.now();
   audio._fade = setInterval(() => {
     const k = Math.min(1, (performance.now() - t0) / Math.max(1, ms));
-    audio.volume = Math.max(0, Math.min(1, ini + (alvo - ini) * k));
+    porVol(audio, Math.max(0, Math.min(1, ini + (alvo - ini) * k)));
     if (k >= 1) { clearInterval(audio._fade); fim?.(); }
   }, 40);
 }
@@ -702,7 +726,7 @@ function tocarMusica(abrindo = false) {
   const url = urlDaMusica();
   if (!url) { pararMusica(300); return; }
   if (st.audio && st.tocando === url) {
-    if (st.audio.paused) { st.audio.volume = 0; st.audio.play().then(() => fade(st.audio, VOL, 1200)).catch(() => {}); }
+    if (st.audio.paused) { porVol(st.audio, 0); st.audio.play().then(() => fade(st.audio, VOL, 1200)).catch(() => {}); }
     desenharTocar();
     return;
   }
@@ -710,8 +734,9 @@ function tocarMusica(abrindo = false) {
   const a = new Audio();
   a.loop = true;
   a.preload = 'auto';
-  a.volume = 0;
+  porVol(a, 0);
   a.src = url;
+  ligarGanho(a, url);
   a.addEventListener('play', () => desenharTocar());
   a.addEventListener('pause', () => desenharTocar());
   st.audio = a;
@@ -732,7 +757,7 @@ function pararMusica(ms) {
 
 function alternarMusica() {
   if (!st.audio || st.tocando !== urlDaMusica()) { tocarMusica(); return; }
-  if (st.audio.paused) { st.audio.volume = 0; st.audio.play().then(() => fade(st.audio, VOL, 600)).catch(() => {}); } else fade(st.audio, 0, 300, () => st?.audio?.pause());
+  if (st.audio.paused) { porVol(st.audio, 0); st.audio.play().then(() => fade(st.audio, VOL, 600)).catch(() => {}); } else fade(st.audio, 0, 300, () => st?.audio?.pause());
 }
 
 function soltarMp3Local() {

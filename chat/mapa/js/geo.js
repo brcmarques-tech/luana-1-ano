@@ -7,7 +7,10 @@ const TOPOJSON = 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojs
 const MUNDO = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json';
 const GB_API = (iso3) => `https://www.geoboundaries.org/api/current/gbOpen/${iso3}/ADM1/`;
 const DATA = new URL('../data/', import.meta.url).href;
-const V_DATA = 'v=1';
+// data da geração dos arquivos de data/ (troque ao regerar). Mesmo se esquecer, os arquivos daqui são
+// revalidados por baixo a cada visita (ver getJSON): versão ruim no cache dura no máximo uma visita.
+const V_DATA = 'v=2026-12-10';
+const LOCAL = (url) => url.startsWith(DATA);
 
 const mem = new Map();
 
@@ -22,15 +25,23 @@ export function getJSON(url, { timeout = 20000 } = {}) {
     const cache = await abrirCache();
     if (cache) {
       const hit = await cache.match(url).catch(() => null);
-      if (hit) return hit.json();
+      if (hit) {
+        try {
+          const j = await hit.json();
+          // arquivo nosso: usa o do cache agora e confere o servidor por baixo (ETag; mudou → troca no cache)
+          if (LOCAL(url)) fetch(url, { cache: 'no-cache' }).then((r) => (r.ok ? r.clone().json().then(() => cache.put(url, r)) : null)).catch(() => {});
+          return j;
+        } catch { cache.delete(url).catch(() => {}); } // corrompido: busca de novo
+      }
     }
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeout);
     try {
       const res = await fetch(url, { signal: ctrl.signal, mode: 'cors' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      if (cache) cache.put(url, res.clone()).catch(() => {});
-      return await res.json();
+      const j = await res.clone().json(); // só guarda o que é JSON válido
+      if (cache) cache.put(url, res).catch(() => {});
+      return j;
     } finally { clearTimeout(t); }
   })();
   mem.set(url, p);

@@ -4,6 +4,7 @@ import { readToken } from '../../js/config.js';
 import { liberado } from '../../../js/lancamento.js';
 import * as G from './geo.js';
 import * as A from './api.js';
+import { criarAgora } from './agora.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -632,6 +633,38 @@ async function voarAte(p) {
   }, 950);
 }
 
+// ===================== nós agora (onde estamos) =====================
+let agora = null;
+let tDist = null;
+function nosAgora() {
+  if (!agora || !map) return;
+  const r = agora.alvo();
+  const chip = $('agora-dist');
+  chip.textContent = r.msg;
+  chip.hidden = false;
+  clearTimeout(tDist);
+  tDist = setTimeout(() => { chip.hidden = true; }, 7000);
+  if (!r.pts.length) { agora.pedir(); return; }
+  if (r.pts.length < 2) agora.pedir();
+  const caixa = L.latLngBounds(r.pts);
+  const ir = () => {
+    const meu = ++voo;
+    tirarDestaque();
+    map.setMaxBounds(null);
+    if (r.pts.length === 1 || r.perto) map.flyTo(caixa.getCenter(), 12, { duration: 0.9 });
+    else map.flyToBounds(caixa, { padding: [80, 80], maxZoom: 12, duration: 0.9 });
+    map.once('moveend', () => {
+      if (meu !== voo) return;
+      if (V.nivel === 'mundo') map.setMaxBounds(vistaMundo.limites);
+      agora.destacar();
+    });
+  };
+  // dentro de um país/estado que não contém os dois: volta ao mundo e voa de lá
+  const lim = map.options.maxBounds;
+  if (V.nivel === 'mundo' || (lim && lim.contains(caixa))) ir();
+  else voltarAte(0, ir);
+}
+
 // ===================== início =====================
 function mostrarPortao() {
   $('portao').hidden = false;
@@ -671,6 +704,8 @@ async function iniciarMapa() {
   map.on('click', (e) => { if (!e.originalEvent?._nos) tirarDestaque(); });
   window.__mapa = { map, V, A, G, abrirLugar, voltar, pilha };
 
+  agora = criarAgora({ L, map, embed: EMBED, toParent, toast });
+  window.__mapa.agora = agora;
   V.paises = await G.paises();
   montarPaises();
   desenharLugares();
@@ -697,10 +732,11 @@ async function boot() {
   }
   if (!token) { mostrarPortao(); return; }
   A.init({ token, mock, unauthorized: mostrarPortao });
-  if (mock) window.__mock.emit = A.tratarRemoto;
+  if (mock) { window.__mock.emit = A.tratarRemoto; window.__mock.sock = A.tratarSocket; }
 
   $('voltar').addEventListener('click', voltar);
   $('btn-lugares').addEventListener('click', abrirLista);
+  $('btn-agora').addEventListener('click', nosAgora);
   $('folha').addEventListener('click', (e) => { if (e.target === $('folha')) voltar(); });
   atualizarBarra();
 
@@ -713,6 +749,8 @@ async function boot() {
     $('esqueleto').innerHTML = '<div class="erro"><b>Não consegui baixar o mapa 😕</b><p>Confira a internet e tente de novo.</p><button type="button" onclick="location.reload()">Tentar de novo</button></div>';
     return;
   }
+  // onde estamos agora: antes do socket, para não perder o 'connect'
+  agora.iniciar().catch((e) => console.error(e));
   await lugaresP;
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   idle(() => { A.conectar(); import('./lugar.js').then((m) => { lugarMod = m; }).catch(() => {}); });

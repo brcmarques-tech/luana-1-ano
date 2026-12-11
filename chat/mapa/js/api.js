@@ -148,8 +148,18 @@ export async function enviarArquivo({ blob, mime, tipo = 'foto', onProgress }) {
 
 export const criarFoto = (dados) => request('/nos/photos', { method: 'POST', body: dados }).then((r) => r.photo);
 
-// ---------- tempo real (socket.io /chat → nos:update)
+// ---------- tempo real (socket.io /chat → nos:update, location:update)
 let socket = null;
+const ouvSocket = new Set(); // fn(evento, dados) — ex.: 'location:update', 'connect'
+export const onSocket = (fn) => { ouvSocket.add(fn); return () => ouvSocket.delete(fn); };
+export function tratarSocket(ev, d) { for (const fn of [...ouvSocket]) { try { fn(ev, d); } catch (e) { console.error(e); } } }
+/** manda um evento pelo socket; false se ainda não conectou */
+export function emitir(ev, dados) {
+  if (S.mock) { S.mock.emitir?.(ev, dados); return true; }
+  if (!socket?.connected) return false;
+  socket.emit(ev, dados);
+  return true;
+}
 let tRecarga = null;
 export function tratarRemoto(p) {
   if (!p || (p.kind !== 'place' && p.kind !== 'photo')) return;
@@ -174,8 +184,9 @@ export async function conectar() {
     }
     socket = window.io(API_URL + '/chat', { auth: { token: S.token }, transports: ['websocket', 'polling'] });
     socket.on('nos:update', tratarRemoto);
+    socket.on('location:update', (d) => tratarSocket('location:update', d));
     let primeira = true;
     // reconectou: pode ter perdido eventos, revalida (a primeira conexão não precisa)
-    socket.on('connect', () => { if (!primeira) carregarLugares().catch(() => {}); primeira = false; });
+    socket.on('connect', () => { if (!primeira) carregarLugares().catch(() => {}); primeira = false; tratarSocket('connect'); });
   } catch { /* sem socket: só perde o tempo real */ }
 }

@@ -5,12 +5,18 @@ import { ApiError } from './api.js';
 const params = new URLSearchParams(location.search);
 const LAT = Number(params.get('lat') ?? 500);
 const ME = params.get('as') === 'luana' ? 'luana' : 'bruno';
+const OUTRO = ME === 'luana' ? 'bruno' : 'luana';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
 
 const db = { places: [], photos: new Map(), blobs: new Map() };
 const log = [];
-const mock = { me: ME, db, log, failNext: 0, emit: null };
+const mock = { me: ME, db, log, failNext: 0, emit: null, sock: null, enviados: [] };
+// posição do outro (Canoas, há 5 min) e o que eu mandei pelo socket
+const locs = { [ME]: null, [OUTRO]: { lat: -29.9178, lng: -51.1839, accuracy: 25, at: new Date(Date.now() - 5 * 60e3).toISOString() } };
+mock.emitir = (ev, d) => { mock.enviados.push({ ev, d, t: Date.now() }); if (ev === 'location:update') locs[ME] = { ...d, at: new Date().toISOString() }; };
+// simula o outro andando: __mock.mover(lat, lng)
+mock.mover = (lat, lng, accuracy = 20) => { const at = new Date().toISOString(); locs[OUTRO] = { lat, lng, accuracy, at }; mock.sock?.('location:update', { user: OUTRO, lat, lng, accuracy, at }); };
 window.__mock = mock;
 
 const resumo = (p) => {
@@ -36,6 +42,8 @@ async function request(path, { method = 'GET', body } = {}) {
   if (method !== 'GET' && mock.failNext > 0) { mock.failNext--; throw new ApiError(500, 'falha simulada'); }
   const [rota] = path.split('?');
   const seg = rota.split('/').filter(Boolean).map(decodeURIComponent); // nos, places, :id, photos, :pid
+  if (seg[0] === 'chat' && seg[1] === 'me') return { me: ME, myAvatarVersion: null, other: { id: OUTRO, name: OUTRO === 'luana' ? 'Luana' : 'Bruno', avatarVersion: null } };
+  if (seg[0] === 'chat' && seg[1] === 'locations') return { ...locs };
 
   if (seg[1] === 'photos' && seg[2] === 'upload-url' && method === 'POST') {
     const key = `nos/${ME}/${uid()}.jpg`;
@@ -117,4 +125,4 @@ async function put(up, blob, onProgress) {
 
 const musicUrl = (key) => (db.blobs.has(key) ? URL.createObjectURL(db.blobs.get(key)) : null);
 
-export default { request, put, musicUrl, me: ME };
+export default { request, put, musicUrl, me: ME, emitir: (ev, d) => mock.emitir(ev, d) };

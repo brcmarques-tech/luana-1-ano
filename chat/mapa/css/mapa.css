@@ -340,3 +340,62 @@ body[data-nivel="estado"] .pino.area b { display: block; }
 .item.nv-estado { padding-left: 14px; }
 .item.nv-cidade { padding-left: 24px; }
 .item.nv-pais .item-capa, .item.nv-estado .item-capa { border-color: var(--yellow); }
+
+/* ===== nós agora (onde estamos) ===== */
+.leaflet-nos-agora-pane .leaflet-marker-icon { pointer-events: none; }
+.leaflet-nos-agora-pane .nos-av { pointer-events: auto; cursor: pointer; }
+.nos-av {
+  position: relative; width: 46px; height: 46px; border-radius: 50%;
+  border: 3px solid var(--pink); background: var(--bg-soft); box-shadow: 0 4px 14px rgba(0, 0, 0, .55);
+}
+.nos-av.outro { border-color: var(--yellow); }
+.nos-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; position: relative; }
+.nos-pulso {
+  position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--pink); opacity: 0; pointer-events: none;
+  animation: nos-pulso 2.4s ease-out infinite;
+}
+.nos-av.outro .nos-pulso { border-color: var(--yellow); }
+@keyframes nos-pulso { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.9); opacity: 0; } }
+.nos-av.chegou { animation: nos-chegou .7s ease-in-out 3; }
+@keyframes nos-chegou { 50% { transform: scale(1.22); } }
+.nos-leg {
+  position: absolute; top: 50px; left: 50%; transform: translateX(-50%); pointer-events: none;
+  font-size: 11.5px; font-weight: 700; white-space: nowrap; color: var(--text);
+  background: rgba(26, 10, 46, .85); padding: 1px 7px; border-radius: 8px;
+}
+@media (prefers-reduced-motion: reduce) { .nos-pulso, .nos-av.chegou { animation: none; } }
+.balao-nos .nos-dist { color: var(--yellow); font-weight: 700; font-size: 12px; }
+.balao-in .b-conversa { background: var(--bg-softer); border: 1px solid rgba(255, 217, 61, .5); }
+
+.fab-agora {
+  position: fixed; right: 10px; bottom: calc(74px + var(--safe-bottom)); z-index: 500;
+  background: rgba(42, 20, 72, .94); color: var(--text); border-color: rgba(255, 217, 61, .45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+}
+.agora-dist {
+  position: fixed; right: 10px; bottom: calc(122px + var(--safe-bottom)); z-index: 500; max-width: calc(100vw - 20px);
+  padding: 7px 14px; border-radius: 999px; background: var(--yellow); color: var(--bg); font-weight: 700; font-size: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45); animation: pop .16s ease-out; pointer-events: none;
+}
+.agora-aviso {
+  position: fixed; left: 10px; bottom: calc(74px + var(--safe-bottom)); z-index: 500; max-width: calc(100vw - 150px);
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-height: 34px;
+  background: rgba(26, 10, 46, .88); color: var(--muted); font-size: 12px; text-align: left;
+}
+/* cartão no rodapé, sem fundo: o mapa continua tocável enquanto ele está aberto */
+.agora-pedido {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1500; display: flex; justify-content: center;
+  padding: 12px 12px calc(16px + var(--safe-bottom)); pointer-events: none;
+}
+.agora-card { pointer-events: auto; }
+.agora-card {
+  width: 100%; max-width: 380px; background: var(--bg-soft); border-radius: 22px; padding: 20px 18px 16px;
+  border: 1px solid rgba(255, 94, 138, .35); box-shadow: 0 10px 40px rgba(0, 0, 0, .6); text-align: center; animation: pop .18s ease-out;
+}
+.agora-ico { font-size: 34px; }
+.agora-card h2 { font-family: 'Caveat', cursive; font-size: 30px; color: var(--yellow); line-height: 1.05; margin: 4px 0 8px; }
+.agora-card p { color: var(--text-soft); font-size: 14.5px; line-height: 1.45; }
+.agora-botoes { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+body.com-lugar .fab-agora, body.com-lugar .agora-dist, body.com-lugar .agora-aviso { display: none; }
+.nos-marca > .nos-av, .nos-marca > .nos-leg { translate: var(--nos-dx, 0) 0; transition: translate .25s ease-out; }
+.nos-marca.leg-cima > .nos-leg { top: -24px; }
