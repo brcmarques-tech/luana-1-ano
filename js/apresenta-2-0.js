@@ -44,6 +44,7 @@ export function apresentar({ go, pedida = null, viaVirada = false } = {}) {
   if (!forcar && jaFoi()) return;
   const noInicio = () => !root.classList.contains('tab-on');
   if (forcar || viaVirada || (!pedida && noInicio())) {
+    if (!forcar) marcar(); // só 1 vez (pedido do Bruno): conta como vista assim que começa, mesmo se fechar/recarregar no meio
     rodar({ go, destino: viaVirada ? 'conversa' : 'inicio' });
     return;
   }
@@ -51,6 +52,7 @@ export function apresentar({ go, pedida = null, viaVirada = false } = {}) {
   const mo = new MutationObserver(() => {
     if (!noInicio() || jaFoi()) return;
     mo.disconnect();
+    marcar();
     rodar({ go, destino: 'inicio' });
   });
   mo.observe(root, { attributes: true, attributeFilter: ['class'] });
