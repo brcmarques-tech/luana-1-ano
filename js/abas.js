@@ -3,12 +3,14 @@
 // da barra, nem o módulo, nem o chat. Na virada, com o site aberto, a barra
 // entra sozinha (sem recarregar a página).
 
-import { quandoLiberar, agoraServidor } from './lancamento.js';
+import { quandoLiberar, horaConfirmada, sincronizar } from './lancamento.js';
 
 // Noite da virada: das 23h do dia 31 às 2h do dia 1º o site vira a contagem
 // (/virada/). Até a meia-noite não tem saída; depois dela, quem volta pelo
 // "abrir o nosso app" vem com ?site=1 (vale pra sessão inteira). Com o site já
 // aberto antes das 23h, ele vai sozinho na hora. Teste só em localhost: ?noite=ja
+// Só pela hora do SERVIDOR (js/lancamento.js): sem resposta dele, o site fica
+// como está e pergunta de novo — o relógio do celular não decide nada.
 const NOITE_DE = new Date('2026-12-31T23:00:00-03:00').getTime();
 const MEIA_NOITE = new Date('2027-01-01T00:00:00-03:00').getTime();
 const NOITE_ATE = new Date('2027-01-01T02:00:00-03:00').getTime();
@@ -20,25 +22,34 @@ const NOITE_ATE = new Date('2027-01-01T02:00:00-03:00').getTime();
     voltouPeloApp = !!sessionStorage.getItem('nos_site');
   } catch { /* sem storage: segue a regra do horário */ }
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  // rede ruim não segura o site: 4 s sem resposta do servidor → relógio do celular
-  const t0 = local && qs.get('noite') === 'ja' ? NOITE_DE
-    : await Promise.race([agoraServidor(), new Promise((r) => setTimeout(() => r(Date.now()), 4000))]);
-  const offset = t0 - Date.now();
+  const p0 = performance.now();
+  const hora = local && qs.get('noite') === 'ja' ? () => NOITE_DE + (performance.now() - p0) : horaConfirmada;
+  if (hora() == null) await sincronizar();
+  // true = foi (ou não tem mais o que esperar nesta noite)
   const checar = () => {
-    const t = Date.now() + offset;
-    if (t < NOITE_DE || t >= NOITE_ATE) return false;
-    if (voltouPeloApp && t >= MEIA_NOITE) return false;
+    const t = hora();
+    if (t == null) return false;
+    if (t >= NOITE_ATE || (voltouPeloApp && t >= MEIA_NOITE)) return true;
+    if (t < NOITE_DE) return false;
     location.replace('/virada/');
     return true;
   };
-  if (checar() || t0 >= NOITE_DE) return;
   // site aberto antes das 23h: vai sozinho na hora (em pedaços: o celular dorme)
-  const esperar = () => {
+  let timer = null;
+  const esperar = async () => {
+    clearTimeout(timer);
+    if (hora() == null) await sincronizar(); // sem hora do servidor: pergunta de novo
     if (checar()) return;
-    setTimeout(esperar, Math.max(500, Math.min(60_000, NOITE_DE - (Date.now() + offset))));
+    const t = hora();
+    clearTimeout(timer);
+    timer = setTimeout(esperar, t == null ? 20_000 : Math.max(500, Math.min(60_000, NOITE_DE - t)));
   };
+  if (checar()) return;
   esperar();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checar(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    sincronizar().then(() => { if (!checar()) esperar(); });
+  });
 })();
 
 const css = (href) => new Promise((resolve) => {

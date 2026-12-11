@@ -118,10 +118,11 @@
     if (!embed && !(await liberado())) { location.replace('/'); }
     document.documentElement.style.visibility = '';
 
-    const agora = await agoraServidor();
+    // hora do SERVIDOR; sem ela (sem rede) o que tem hora fica trancado e tenta de novo
+    let agora = await agoraServidor().catch(() => null);
 
-    $('lista').innerHTML = VIDEOS.map((v) => {
-      const trancado = v.abre && agora < v.abre;
+    const desenhar = () => { $('lista').innerHTML = VIDEOS.map((v) => {
+      const trancado = v.abre && (agora == null || agora < v.abre);
       return `
         <button class="card${trancado ? ' trancado' : ''}" data-id="${v.id}" ${trancado ? 'aria-disabled="true"' : ''}>
           <div class="tranca">
@@ -136,7 +137,18 @@
             <p class="desc">${esc(v.desc)}</p>
           </div>
         </button>`;
-    }).join('');
+    }).join(''); };
+    desenhar();
+    // algum trancado: confere de novo com o servidor de tempos em tempos (destrava sozinho na hora)
+    const reconferir = async () => {
+      if (!VIDEOS.some((v) => v.abre && (agora == null || agora < v.abre))) return;
+      const antes = agora;
+      agora = await agoraServidor().catch(() => null);
+      if (agora != null && antes != null && VIDEOS.some((v) => v.abre && antes < v.abre && agora >= v.abre)) desenhar();
+      else if (antes == null && agora != null) desenhar();
+      setTimeout(reconferir, agora == null ? 20e3 : 30e3);
+    };
+    setTimeout(reconferir, agora == null ? 20e3 : 30e3);
 
     const video = $('video');
     const player = $('player');
