@@ -20,7 +20,9 @@ const NOITE_ATE = new Date('2027-01-01T02:00:00-03:00').getTime();
     voltouPeloApp = !!sessionStorage.getItem('nos_site');
   } catch { /* sem storage: segue a regra do horário */ }
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const t0 = local && qs.get('noite') === 'ja' ? NOITE_DE : await agoraServidor();
+  // rede ruim não segura o site: 4 s sem resposta do servidor → relógio do celular
+  const t0 = local && qs.get('noite') === 'ja' ? NOITE_DE
+    : await Promise.race([agoraServidor(), new Promise((r) => setTimeout(() => r(Date.now()), 4000))]);
   const offset = t0 - Date.now();
   const checar = () => {
     const t = Date.now() + offset;
