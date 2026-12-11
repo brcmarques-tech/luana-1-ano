@@ -12,7 +12,7 @@
 // Abriu depois da meia-noite: até 3 min, fogos sozinhos; depois disso, o portão
 // "ver a nossa virada" (ou já o vídeo/"Feliz 2027", se viu os fogos).
 
-import { HORA_HISTORIA, HORA_VIRADA, HORA_CARTA, MUSICAS, PLAYLIST_ESPERA, MUSICA_VIRADA, VIDEO_VIRADA, NOSSA_VIRADA, CARTA_2027 } from './dados.js';
+import { HORA_HISTORIA, HORA_VIRADA, HORA_CARTA, MUSICAS, PLAYLIST_ESPERA, MUSICA_VIRADA, VIDEO_VIRADA, NOSSA_VIRADA } from './dados.js';
 import { iniciarRelogio, ressincronizar, agora, agoraCarta, partes, pad, modoTeste, ehLocal } from './relogio.js';
 import * as audio from './audio.js';
 import { mudo } from '../../js/som.js';
@@ -530,17 +530,73 @@ function atualizarCarta() {
   $('carta-falta').textContent = `abre em ${p.dias}d ${pad(p.horas)}h ${pad(p.min)}m ${pad(p.seg)}s`;
 }
 
-$('carta-abrir').addEventListener('click', () => {
-  if (HORA_CARTA - agoraCarta() > 0) return;
-  $('carta-titulo').textContent = CARTA_2027.titulo;
+// a carta vem da API (GET /virada/carta), que só entrega depois da meia-noite pela
+// hora do SERVIDOR; aberta uma vez, fica guardada no aparelho (abre sem rede depois)
+const LS_CARTA = 'virada2027_carta';
+const API_CARTA = (() => {
+  if (!ehLocal) return 'https://luana-api-88aw.onrender.com';
+  let porta = params.get('api');
+  try { if (!/^\d{2,5}$/.test(porta || '')) porta = sessionStorage.getItem('nos.apiPort'); } catch { /* nada */ }
+  return `http://${location.hostname}:${/^\d{2,5}$/.test(porta || '') ? porta : '3003'}`;
+})();
+const cartaGuardada = () => {
+  try { const c = JSON.parse(localStorage.getItem(LS_CARTA) || 'null'); return c?.texto ? c : null; } catch { return null; }
+};
+async function buscarCarta() {
+  // o servidor grátis dorme: a 1ª chamada pode levar ~50 s para acordar
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 25e3);
+    try {
+      const r = await fetch(`${API_CARTA}/virada/carta`, { cache: 'no-store', signal: ctl.signal });
+      const j = await r.json().catch(() => null);
+      if (r.status === 403) return { ainda: true, faltaMs: j?.faltaMs };
+      if (r.ok && j?.texto) {
+        try { localStorage.setItem(LS_CARTA, JSON.stringify(j)); } catch { /* sem storage */ }
+        return { carta: j };
+      }
+    } catch { /* sem rede / demorou: tenta de novo */ } finally { clearTimeout(t); }
+    await new Promise((ok) => setTimeout(ok, 1500 * (tentativa + 1)));
+  }
+  return { falhou: true };
+}
+function mostrarCarta(c) {
+  $('carta-titulo').textContent = c.titulo || 'pra você 💛';
   $('carta-texto').innerHTML = '';
-  CARTA_2027.texto.split(/\n\s*\n/).forEach((par) => {
+  String(c.texto).split(/\n\s*\n/).forEach((par) => {
     const p = document.createElement('p');
     p.textContent = par.trim();
     $('carta-texto').appendChild(p);
   });
-  $('carta-ass').textContent = CARTA_2027.assinatura;
+  $('carta-ass').textContent = c.assinatura || '';
   $('carta').showModal();
+}
+let abrindoCarta = false;
+$('carta-abrir').addEventListener('click', async () => {
+  if (abrindoCarta || HORA_CARTA - agoraCarta() > 0) return;
+  const guardada = cartaGuardada();
+  if (guardada) { mostrarCarta(guardada); return; }
+  abrindoCarta = true;
+  const btn = $('carta-abrir');
+  btn.disabled = true;
+  btn.textContent = 'abrindo… 💌';
+  $('carta-falta').textContent = 'o carteiro tá chegando…';
+  const devagar = setTimeout(() => { $('carta-falta').textContent = 'o carteiro tá acordando, só um pouquinho 💛'; }, 4000);
+  const r = await buscarCarta();
+  clearTimeout(devagar);
+  abrindoCarta = false;
+  btn.disabled = false;
+  btn.textContent = 'abrir 💌';
+  if (r.carta) {
+    $('carta-falta').textContent = 'pode abrir';
+    mostrarCarta(r.carta);
+  } else if (r.ainda) {
+    // o servidor diz que ainda não deu a hora (relógio daqui adiantado): volta a contar
+    $('carta-falta').textContent = 'ainda não chegou a hora 💛';
+  } else {
+    $('carta-falta').textContent = 'a carta tá demorando pra chegar… toca de novo daqui a pouquinho 💛';
+    btn.textContent = 'tentar de novo 💌';
+  }
 });
 $('carta-fechar').addEventListener('click', () => $('carta').close());
 

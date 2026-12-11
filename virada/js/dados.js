@@ -171,15 +171,7 @@ export const VIDEO_VIRADA = '';
 export const NOSSA_VIRADA = { video: 'video/nossa-virada.mp4', capa: 'video/nossa-virada.webp' };
 
 // ---- carta do Bruno, abre logo depois da virada ------------------------------
-// Atenção: o texto vai no código da página (dá pra ver pelo "ver código-fonte").
-export const CARTA_2027 = {
-  titulo: 'pra você 💛',
-  texto: `Feliz Ano Novo, meu amor!
-
-Que este novo ciclo nos traga ainda mais paz, saúde e motivos para sorrir juntos.
-
-Este ano tem um brilho ainda mais especial, porque finalmente vamos dizer o nosso "sim" no altar e começar um novo capítulo como marido e mulher.
-
-Mal posso esperar por tudo o que vamos viver. Te amo infinitamente!`,
-  assinatura: 'Do TEU e para sempre TEU Bruno',
-};
+// O texto NÃO mora aqui (o código da página é público): vem da API,
+// GET /virada/carta, que só responde depois de 01/01/2027 00:00 pela hora do
+// servidor. O arquivo da carta fica em luana-api/src/virada/carta-2027.txt.
+export const CARTA_2027 = { titulo: '', texto: '', assinatura: '' };
