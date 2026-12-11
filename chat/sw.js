@@ -4,7 +4,7 @@
 // - push: notificação só se não houver janela do chat visível (mensagem); chamada sempre toca
 //   (o servidor só manda o push de chamada quando nenhuma aba do outro está visível)
 
-const VERSION = 'nos-chat-v6';
+const VERSION = 'nos-chat-v7';
 const SCOPE = new URL(self.registration.scope);
 const SCOPE_PATH = SCOPE.pathname; // ex.: /chat/
 const INDEX = new URL('./', SCOPE).href;
@@ -144,15 +144,16 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
   // chamada: o payload traz '/?aba=conversa&chamada=<id>'; mensagem: abre o site na aba Conversa (como antes)
-  const target = data.tag === 'call' && typeof data.url === 'string' && data.url.startsWith('/')
-    ? new URL(data.url, self.location.origin).href
-    : new URL('/?aba=conversa', self.location.origin).href;
+  // chamada ou outro aviso com url própria ('/?aba=adois', '/?aba=lembrancas'…): abre lá; mensagem: aba Conversa
+  const temUrl = data.tag !== 'chat' && typeof data.url === 'string' && data.url.startsWith('/') && data.url !== '/';
+  const target = temUrl ? new URL(data.url, self.location.origin).href : new URL('/?aba=conversa', self.location.origin).href;
+  const abaPedida = new URL(target).searchParams.get('aba') || 'conversa';
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     // site aberto (app com a barra de abas): foca e pede a aba Conversa
     const site = wins.find((c) => c.frameType !== 'nested' && !new URL(c.url).pathname.startsWith(SCOPE_PATH));
     if (site) {
-      site.postMessage({ type: 'nos:tab', tab: 'conversa' });
+      site.postMessage({ type: 'nos:tab', tab: abaPedida });
       return site.focus();
     }
     // chat aberto sozinho (/chat/ instalado como app)

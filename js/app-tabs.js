@@ -45,7 +45,7 @@ const URLS = {
   mais: 'chat/mais/?embed=1',
 };
 // atalhos do Mais que também podem ser pedidos como "aba" (?aba=livros, nos:tab)
-const ITENS_MAIS = ['livros', 'fotos', 'jogos', 'datas', 'sonhos', 'cartas', 'videos'];
+const ITENS_MAIS = ['livros', 'fotos', 'jogos', 'datas', 'sonhos', 'cartas', 'videos', 'lembrancas', 'listas', 'jogamos', 'adois'];
 // páginas feitas em paralelo: se ainda derem 404, a aba mostra "chegando…"
 const CONFERIR = new Set(['mapa', 'linha']);
 const TITLES = { conversa: 'Nós 💛', mapa: 'Nosso mapa', linha: 'Linha do tempo', mais: 'Mais' };

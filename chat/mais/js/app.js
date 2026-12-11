@@ -26,12 +26,16 @@ const ITENS = {
   fotos: { emoji: '🖼️', titulo: 'Nossas fotos', sub: 'o álbum de vocês', capa: '/assets/img/game-12.jpg', quadro: '/chat/fotos/?embed=1' },
   livros: { emoji: '📚', titulo: 'Livros', sub: 'a estante dos dois', capa: '/assets/img/timeline-07.jpg', quadro: '/chat/livros/?embed=1' },
   videos: { emoji: '🎬', titulo: 'Vídeos do app', sub: 'os vídeos que fizemos', capa: '/assets/img/timeline-04.jpg', quadro: '/chat/videos/?embed=1' },
-  jogos: { emoji: '🎮', titulo: 'Jogos', sub: 'memória, quebra-cabeça e estrelas', capa: '/assets/img/puzzle.jpg', quadro: '/chat/jogos/?embed=1' },
+  jogos: { emoji: '🧩', titulo: 'Joguinhos do site', sub: 'memória, quebra-cabeça e estrelas', capa: '/assets/img/puzzle.jpg', quadro: '/chat/jogos/?embed=1' },
   datas: { emoji: '⏳', titulo: 'Nossas datas', sub: 'contadores e marcos', capa: '/assets/img/timeline-01.jpg', mod: () => import('./datas.js') },
   sonhos: { emoji: '🌠', titulo: 'Lista de sonhos', sub: 'o que vamos viver juntos', capa: '/assets/img/timeline-10.jpg', mod: () => import('./sonhos.js') },
   cartas: { emoji: '💌', titulo: 'Cartas “abra quando…”', sub: 'surpresas guardadas', capa: '/assets/img/começo-3.jpg', mod: () => import('./cartas.js') },
+  lembrancas: { emoji: '🕰️', titulo: 'Lembranças', sub: 'neste dia e cápsulas do tempo', capa: '/assets/img/timeline-02.jpg', quadro: '/chat/lembrancas/?embed=1' },
+  listas: { emoji: '📝', titulo: 'Nossas listas', sub: 'filmes, lugares, presentes e mais', capa: '/assets/img/timeline-05.jpg', quadro: '/chat/listas/?embed=1' },
+  jogamos: { emoji: '🎮', titulo: 'Jogos que jogamos', sub: 'o diário dos nossos jogos', capa: '/assets/img/game-05.jpg', quadro: '/chat/jogamos/?embed=1' },
+  adois: { emoji: '🕹️', titulo: 'Jogos a dois', sub: 'jogar juntos, cada um no seu celular', capa: '/assets/img/game-08.jpg', quadro: '/chat/adois/?embed=1' },
 };
-const ORDEM = ['fotos', 'livros', 'jogos', 'datas', 'sonhos', 'cartas', 'videos'];
+const ORDEM = ['fotos', 'lembrancas', 'jogamos', 'adois', 'livros', 'listas', 'datas', 'sonhos', 'cartas', 'videos', 'jogos'];
 
 // ===== estado das camadas =====
 let tela = null; // atalho aberto
