@@ -427,3 +427,52 @@ h1, h2, h3, p { margin: 0; }
 .embed .tabbar a.on span { transform: none; }
 .embed .tabbar a.on::before { display: none; }
 .embed .view { padding-bottom: 76px; }
+
+/* ===== livros já lidos: folha "Já li", leituras, adicionar manual, vários de uma vez ===== */
+.modal-card { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.sheet .sheet-q { margin: 12px 0 6px; font-weight: 700; font-size: 14px; color: var(--text-soft); }
+.sheet .sheet-q small { font-weight: 500; }
+.sheet-book { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; padding: 8px; background: rgba(255,255,255,.05); border-radius: 12px; }
+.sheet-book > div { display: flex; flex-direction: column; min-width: 0; }
+.sheet-book small { font-size: 12px; }
+.sheet .field input[type=text], .sheet .field input[type=number] { width: 100%; text-align: left; }
+.sheet .field > span small { font-weight: 500; color: var(--muted); }
+.sheet .rate-row { margin: 0; }
+.sheet .seg button { flex: 1; padding: 8px 6px; font-size: 13px; }
+.sheet .err, .capa .err { color: #ff8fa8; }
+.when-quick { display: flex; gap: 6px; flex-wrap: wrap; }
+.when-quick .chip { padding: 6px 10px; font-size: 13px; }
+.when-quick .chip.on { background: linear-gradient(135deg, var(--pink), var(--pink-dark)); border-color: transparent; color: #fff; }
+.when-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
+.when-row select { background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font: inherit; color-scheme: dark; min-height: 44px; }
+.when-row select:focus { outline: none; border-color: var(--pink); }
+.when-hint { display: block; min-height: 1.2em; font-size: 12px; }
+.capa { display: flex; gap: 12px; align-items: center; padding: 10px; border: 1.5px dashed rgba(255,255,255,.18); border-radius: 14px; }
+.capa.empty { flex-wrap: wrap; gap: 6px; }
+.capa.empty small { width: 100%; font-size: 12px; }
+.capa.ok { border-style: solid; border-color: #8dffb0; }
+.capa.fail { border-style: solid; border-color: #ff8fa8; }
+.capa img, .capa-ph { width: 56px; height: 84px; object-fit: cover; border-radius: 6px; flex: none; background: rgba(255,255,255,.06); display: grid; place-items: center; font-size: 26px; }
+.capa-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
+.capa-info small { font-size: 11px; }
+.capa-info .ok { color: #8dffb0; }
+.capa-acts { display: flex; gap: 14px; }
+.readings-box { margin: 4px 0 10px; }
+.mini-title { font-size: 15px; color: var(--text-soft); }
+.readings { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 6px 0 0; padding: 0; }
+.reading { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: inherit; font: inherit; }
+.reading:active { transform: scale(.98); }
+.rd-ic { flex: none; min-width: 28px; font-weight: 700; color: var(--yellow); }
+.rd-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.rd-body small { font-size: 12px; }
+.rd-ed { opacity: .55; font-size: 14px; }
+.tile-times { position: absolute; left: 4px; bottom: 4px; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 99px; background: rgba(26,10,46,.85); color: var(--yellow); }
+.year-h { display: flex; align-items: center; gap: 8px; font-family: 'Caveat', cursive; font-size: 24px; color: var(--yellow); margin: 14px 2px 8px; }
+.year-h .count { font-family: 'Quicksand', sans-serif; font-size: 11px; background: rgba(255, 255, 255, .1); padding: 1px 7px; border-radius: 99px; color: var(--text-soft); }
+.lidos-add { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 2px; }
+.empty-state .btn.ghost { margin-top: 0; }
+.manual-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 13px; padding: 14px 0 6px; }
+.varios-bar { background: rgba(255, 217, 61, .08); border: 1px solid rgba(255, 217, 61, .25); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; color: var(--text-soft); }
+.varios-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-weight: 700; color: var(--yellow); }
+.chip.big-ok { padding: 10px 16px; font-size: 15px; min-height: 44px; }
+a.chip { text-decoration: none; }

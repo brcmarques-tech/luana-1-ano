@@ -204,9 +204,9 @@ function applyRules(entry, patch, book) {
   const e = { ...entry, ...patch };
   const today = new Date().toISOString();
   if (patch.status === 'lendo' && !e.startedAt) e.startedAt = today;
-  if (patch.status === 'lido') {
-    if (!e.finishedAt) e.finishedAt = today;
-    if (!e.startedAt) e.startedAt = today;
+  if (patch.status === 'lido' && entry.status !== 'lido') {
+    // terminou agora: hoje. finishedAt: null de propósito = "já li faz tempo, não lembro quando"
+    if (!e.finishedAt && !('finishedAt' in patch)) e.finishedAt = today;
     if (book?.pages) e.currentPage = book.pages;
   }
   if (patch.currentPage != null) {
@@ -222,7 +222,7 @@ function applyRules(entry, patch, book) {
 }
 
 function blankEntry(bookId) {
-  return { bookId, user: S.me, status: 'quero', currentPage: 0, startedAt: null, finishedAt: null, rating: null, review: null, favorite: false, updatedAt: new Date().toISOString() };
+  return { bookId, user: S.me, status: 'quero', currentPage: 0, startedAt: null, finishedAt: null, rating: null, review: null, favorite: false, readDates: [], updatedAt: new Date().toISOString() };
 }
 
 let errorHandler = (msg) => console.warn(msg);
@@ -245,10 +245,8 @@ export function updateShelf(bookId, patch, { debounce = 0 } = {}) {
   const next = applyRules(cur, patch, book);
   // guarda os campos efetivos (inclui os que as regras preencheram)
   for (const k of Object.keys(patch)) p.patch[k] = next[k];
-  if (patch.status === 'lido' || patch.status === 'lendo') {
-    p.patch.startedAt = next.startedAt;
-    if (patch.status === 'lido') { p.patch.finishedAt = next.finishedAt; p.patch.currentPage = next.currentPage; }
-  }
+  if (patch.status === 'lendo') p.patch.startedAt = next.startedAt;
+  if (patch.status === 'lido') { p.patch.finishedAt = next.finishedAt; p.patch.currentPage = next.currentPage; }
   lib.entries[S.me][bookId] = next;
   persistLib();
   emit({ kind: 'shelf', bookId, local: true });
@@ -297,8 +295,47 @@ async function flush(bookId) {
 
 export const hasPending = (bookId) => !!pending[bookId];
 
-/** Adiciona um resultado da busca à minha estante (otimista, com id temporário). */
-export async function addBook(result, status) {
+// ===================== leituras (livro já lido, releituras) =====================
+// at: 'AAAA' | 'AAAA-MM' | 'AAAA-MM-DD' | null ("faz tempo, não lembro")
+const pad = (n) => String(n).padStart(2, '0');
+export const isoToAt = (iso) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(+d) ? null : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+export function atToIso(at) {
+  if (!at) return null;
+  const [y, m = 1, d = 1] = String(at).split('-').map(Number);
+  return new Date(y, m - 1, d, 12).toISOString(); // meio-dia: não muda de mês com o fuso
+}
+/** Todas as vezes que li (a mais recente primeiro; sem data no fim). */
+export function readingsOf(e) {
+  if (!e) return [];
+  let list = e.readDates?.length ? e.readDates : e.status === 'lido' ? [{ at: isoToAt(e.finishedAt), with: null }] : [];
+  list = list.map((r, i) => ({ ...r, i }));
+  return list.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+}
+/** finishedAt que bate com as leituras: a mais recente com data (ou nenhuma). */
+export function finishedOf(list) {
+  const at = list.map((r) => r.at).filter(Boolean).sort().pop();
+  return at ? atToIso(at) : null;
+}
+const clean = (list) => list.map(({ at, with: w }) => ({ at: at || null, with: w || null }));
+/** Grava a lista de leituras (e o finishedAt que vem dela). */
+export function setReadings(bookId, list) {
+  const l = clean(list);
+  return updateShelf(bookId, { status: 'lido', readDates: l, finishedAt: finishedOf(l) });
+}
+/** "Li de novo": mais uma leitura, sem duplicar o livro. */
+export function addReading(bookId, r) {
+  return setReadings(bookId, [...readingsOf(getEntry(S.me, bookId)), r]);
+}
+
+/**
+ * Adiciona um resultado da busca à minha estante (otimista, com id temporário).
+ * extra: campos que já vão junto ("Já li": finishedAt, readDates, rating, review, favorite).
+ */
+export async function addBook(result, status, extra = {}) {
   const lib = ensureLib();
   let id = result.inLibrary || findInLibrary(result)?.id || null;
   const isNew = !id;
@@ -307,7 +344,7 @@ export async function addBook(result, status) {
     lib.books[id] = { ...result, id, createdAt: new Date().toISOString() };
   }
   const prev = lib.entries[S.me][id] || null;
-  lib.entries[S.me][id] = applyRules(prev || blankEntry(id), { status }, lib.books[id]);
+  lib.entries[S.me][id] = applyRules(prev || blankEntry(id), { status, ...extra }, lib.books[id]);
   persistLib();
   emit({ kind: 'shelf', bookId: id, local: true });
   try {
@@ -318,7 +355,7 @@ export async function addBook(result, status) {
       realId = r.book.id;
       swapId(id, realId, r.book);
     }
-    const r2 = await request(`/books/${realId}/shelf`, { method: 'PUT', body: { status } });
+    const r2 = await request(`/books/${realId}/shelf`, { method: 'PUT', body: { status, ...extra } });
     if (r2?.entry && !pending[realId]) {
       S.lib.entries[S.me][realId] = r2.entry;
       persistLib();

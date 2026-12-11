@@ -2,7 +2,7 @@
 // bloco do outro, "Lendo juntos" + "Anotações" + "Exportar" (módulos do outro agente), sessões.
 import { esc, modal, toast } from '../../js/util.js';
 import * as St from './store.js';
-import { coverHtml, starsHtml, mountStars, progressOf, barHtml, avatarHtml, authorsOf, fmtDate, fmtMinutes, nf, fmtRating } from './ui.js';
+import { coverHtml, coverSrc, starsHtml, mountStars, progressOf, barHtml, avatarHtml, authorsOf, fmtDate, fmtMinutes, nf, fmtRating, fmtReadAt } from './ui.js';
 import { startTimer, timerState, onTimer, finishTimer, pauseTimer, resumeTimer, elapsedMs, paint as paintPill } from './timer.js';
 import { fmtDur } from '../../js/util.js';
 
@@ -20,7 +20,8 @@ export function mount(box, ctx, rawId) {
   paintPill();
   let dead = false;
   let built = false;
-  let mineMode = null; // 'entry' | 'add'
+  let mineMode = null; // 'entry' | 'lido' | 'add'
+  let builtLido = false; // livro já lido: leituras + anotações de memória sobem, sem cronômetro/páginas
   let stars = null;
   let reviewTimer = null;
   let tickIv = null;
@@ -47,11 +48,12 @@ export function mount(box, ctx, rawId) {
     if (!b) return skeleton();
     built = true;
     mineMode = null;
+    builtLido = St.getEntry(St.S.me, id)?.status === 'lido';
     const chips = [b.pages ? `${nf(b.pages)} páginas` : null, b.year, b.publisher, b.isbn13 ? `ISBN ${b.isbn13}` : null].filter(Boolean);
     const longDesc = (b.description || '').length > 240;
     box.innerHTML = `
       <section class="hero">
-        ${b.coverUrl ? `<div class="hero-bg" style="background-image:url('${esc(b.coverUrl)}')"></div>` : '<div class="hero-bg plain"></div>'}
+        ${coverSrc(b) ? `<div class="hero-bg" style="background-image:url('${esc(coverSrc(b))}')"></div>` : '<div class="hero-bg plain"></div>'}
         <div class="hero-inner">
           ${coverHtml(b, { w: 130, eager: true, cls: 'big' })}
           <h1 class="book-title">${esc(b.title)}</h1>
@@ -64,11 +66,10 @@ export function mount(box, ctx, rawId) {
         <h2 class="sec-title">Sinopse</h2><p class="desc-txt">${esc(b.description)}</p>
         ${longDesc ? '<button type="button" class="link" data-desc aria-expanded="false">ler mais</button>' : ''}</section>` : ''}
       <section class="sec mine" id="mine" aria-label="Minha leitura"></section>
+      ${builtLido ? notasSec(true) : ''}
       <section class="sec other-sec" id="other"></section>
       <section class="sec" id="juntos-sec" aria-label="Lendo juntos"><div id="juntos" class="slot"></div></section>
-      <section class="sec" id="notas-sec">
-        <div class="sec-head"><h2 class="sec-title">Anotações</h2><button type="button" class="chip" data-export>⬇ Exportar notas</button></div>
-        <div id="notas" class="slot"></div></section>
+      ${builtLido ? '' : notasSec(false)}
       <section class="sec" id="sess"></section>
       <section class="sec danger-zone" id="rm"></section>`;
     paintMine();
@@ -77,18 +78,41 @@ export function mount(box, ctx, rawId) {
     mountModules();
   }
 
+  // já lido: as anotações vêm logo depois da minha leitura, como "lembranças"
+  const notasSec = (lido) => `<section class="sec" id="notas-sec">
+        <div class="sec-head"><h2 class="sec-title">${lido ? '💭 Lembranças e anotações' : 'Anotações'}</h2><button type="button" class="chip" data-export>⬇ Exportar notas</button></div>
+        <div id="notas" class="slot"></div></section>`;
+
   // ---------- minha leitura ----------
   function paintMine() {
     const el = box.querySelector('#mine');
     if (!el) return;
     const b = St.getBook(id);
     const e = St.getEntry(St.S.me, id);
-    const mode = e ? 'entry' : 'add';
+    const mode = !e ? 'add' : e.status === 'lido' ? 'lido' : 'entry';
     if (mode !== mineMode) {
       mineMode = mode;
-      if (mode === 'add') {
+      if (mode === 'lido') {
+        el.innerHTML = `
+          <div class="sec-head"><h2 class="sec-title">Minha leitura</h2>${avatarHtml(St.S.me, 26)}</div>
+          <div class="status-seg" role="radiogroup" aria-label="Meu status">${St.STATUS.map((s) => `<button type="button" role="radio" data-status="${s.id}"><span aria-hidden="true">${s.icon}</span>${s.label}</button>`).join('')}</div>
+          <div class="readings-box">
+            <div class="sec-head"><h3 class="mini-title">Quando li</h3><button type="button" class="chip" data-reread>🔁 li de novo</button></div>
+            <ul class="readings" id="m-reads"></ul>
+          </div>
+          <div class="rate-row">
+            <div id="m-stars"></div>
+            <button type="button" class="fav" id="m-fav" aria-pressed="false" aria-label="Favorito">🤍</button>
+          </div>
+          <label class="field col"><span>O que achei</span>
+            <textarea id="m-review" rows="4" placeholder="O que você achou? (salva sozinho)"></textarea>
+            <small class="muted" id="m-rv-state" aria-live="polite"></small></label>`;
+        stars = mountStars(el.querySelector('#m-stars'), e.rating, (v) => St.updateShelf(id, { rating: v }));
+        wireReview(el);
+        box.querySelector('#rm').innerHTML = '<button type="button" class="btn ghost danger" data-remove>Remover da minha estante</button>';
+      } else if (mode === 'add') {
         el.innerHTML = `<h2 class="sec-title">Minha leitura</h2><p class="muted">Este livro ainda não está na sua estante.</p>
-          <div class="add-row">${[['quero', '🔖 Quero ler'], ['lendo', '📖 Lendo'], ['lido', '✅ Lido']].map(([s, l]) => `<button type="button" class="chip" data-addst="${s}">${l}</button>`).join('')}</div>`;
+          <div class="add-row">${[['quero', '🔖 Quero ler'], ['lendo', '📖 Lendo'], ['lido', '✅ Já li']].map(([s, l]) => `<button type="button" class="chip" data-addst="${s}">${l}</button>`).join('')}</div>`;
         box.querySelector('#rm').innerHTML = '';
         stars = null;
       } else {
@@ -131,24 +155,51 @@ export function mount(box, ctx, rawId) {
           St.updateShelf(id, { currentPage: +ev.target.value || 0 });
           maybeFinished();
         });
-        el.querySelector('#m-review').addEventListener('input', (ev) => {
-          const st = el.querySelector('#m-rv-state');
-          st.textContent = 'digitando…';
-          clearTimeout(reviewTimer);
-          reviewTimer = setTimeout(async () => {
-            reviewTimer = null;
-            st.textContent = 'salvando…';
-            await St.updateShelf(id, { review: ev.target.value.trim() || null });
-            if (!dead) st.textContent = 'salvo ✓';
-          }, 800);
-        });
+        wireReview(el);
         el.querySelector('#m-start').addEventListener('change', (ev) => St.updateShelf(id, { startedAt: fromDateInput(ev.target.value) }));
         el.querySelector('#m-end').addEventListener('change', (ev) => St.updateShelf(id, { finishedAt: fromDateInput(ev.target.value) }));
         box.querySelector('#rm').innerHTML = '<button type="button" class="btn ghost danger" data-remove>Remover da minha estante</button>';
       }
     }
     if (mode === 'entry') syncMine(e, b);
+    if (mode === 'lido') syncLido(e);
     paintTimerBox();
+  }
+
+  function wireReview(el) {
+    el.querySelector('#m-review').addEventListener('input', (ev) => {
+      const st = el.querySelector('#m-rv-state');
+      st.textContent = 'digitando…';
+      clearTimeout(reviewTimer);
+      reviewTimer = setTimeout(async () => {
+        reviewTimer = null;
+        st.textContent = 'salvando…';
+        await St.updateShelf(id, { review: ev.target.value.trim() || null });
+        if (!dead) st.textContent = 'salvo ✓';
+      }, 800);
+    });
+  }
+
+  function syncLido(e) {
+    for (const btn of box.querySelectorAll('[data-status]')) {
+      const on = btn.dataset.status === e.status;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-checked', String(on));
+    }
+    const list = St.readingsOf(e);
+    const reads = box.querySelector('#m-reads');
+    const html = list.map((r, k) => `<li><button type="button" class="reading" data-rd="${r.i}" aria-label="Editar leitura">
+        <span class="rd-ic" aria-hidden="true">${list.length > 1 ? `${list.length - k}ª` : '✅'}</span>
+        <span class="rd-body"><b>${r.at ? esc(fmtReadAt(r.at)) : 'faz tempo · sem data'}</b>${r.with ? `<small class="muted">${esc(r.with)}</small>` : ''}</span>
+        <span class="rd-ed" aria-hidden="true">✏️</span></button></li>`).join('');
+    if (reads.dataset.h !== html) { reads.innerHTML = html; reads.dataset.h = html; }
+    stars?.set(e.rating);
+    const fav = box.querySelector('#m-fav');
+    fav.textContent = e.favorite ? '❤️' : '🤍';
+    fav.setAttribute('aria-pressed', String(!!e.favorite));
+    fav.classList.toggle('on', !!e.favorite);
+    const rv = box.querySelector('#m-review');
+    if (document.activeElement !== rv && !reviewTimer) rv.value = e.review || '';
   }
 
   function paintProgress(page) {
@@ -236,6 +287,10 @@ export function mount(box, ctx, rawId) {
     const el = box.querySelector('#sess');
     if (!el) return;
     const det = St.S.details[id];
+    // já lido sem cronômetro: nada de "nenhuma sessão ainda"
+    const quiet = St.getEntry(St.S.me, id)?.status === 'lido' && !det?.sessions?.length;
+    el.hidden = quiet;
+    if (quiet) { el.innerHTML = ''; return; }
     if (!det) { el.innerHTML = '<h2 class="sec-title">Sessões de leitura</h2><div class="sk-line w90"></div><div class="sk-line w70"></div>'; return; }
     const list = det.sessions || [];
     const tot = {};
@@ -305,7 +360,14 @@ export function mount(box, ctx, rawId) {
       else if (a === 'stop') finishTimer();
       return;
     }
-    if ((b = t.closest('[data-addst]'))) { const bk = St.getBook(id); St.addBook({ ...bk, inLibrary: id }, b.dataset.addst); return; }
+    if ((b = t.closest('[data-addst]'))) {
+      const bk = St.getBook(id);
+      if (b.dataset.addst === 'lido') import('./lidos.js').then((m) => m.openJaLi({ ...bk, inLibrary: id }));
+      else St.addBook({ ...bk, inLibrary: id }, b.dataset.addst);
+      return;
+    }
+    if (t.closest('[data-reread]')) { import('./lidos.js').then((m) => m.openReread(id)); return; }
+    if ((b = t.closest('[data-rd]'))) { const i = +b.dataset.rd; import('./lidos.js').then((m) => m.openReadingEdit(id, i)); return; }
     if (t.closest('[data-remove]')) {
       const ok = await modal(`<h2>Remover da estante?</h2><p>“${esc(St.getBook(id)?.title)}” sai da sua estante (com progresso, nota e resenha). As anotações continuam.</p>`,
         [{ label: 'Cancelar', value: false }, { label: 'Remover', value: true, primary: true }]);
@@ -322,6 +384,7 @@ export function mount(box, ctx, rawId) {
     raf = 0;
     if (dead) return;
     if (!built) { if (St.getBook(id)) build(); return; }
+    if ((St.getEntry(St.S.me, id)?.status === 'lido') !== builtLido) { build(); return; }
     paintMine();
     paintOther();
     paintSessions();

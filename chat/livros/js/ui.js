@@ -1,8 +1,16 @@
 // Pecinhas de interface compartilhadas pelas telas de livros.
 import { esc } from '../../js/util.js';
+import { API_URL } from '../../js/config.js';
 import { S, avatarUrl, nameOf } from './store.js';
 
 // ---------- capa ----------
+/** URL da capa: link da busca (https) ou foto enviada do celular (/books/cover/..., precisa do token). */
+export function coverSrc(book) {
+  const u = book?.coverUrl;
+  if (!u) return '';
+  if (u.startsWith('/books/cover/')) return S.mock ? '' : `${API_URL}${u}?k=${encodeURIComponent(S.token || '')}`;
+  return u;
+}
 const HUES = [[330, 280], [280, 230], [10, 330], [200, 260], [160, 220], [40, 340]];
 function hashStr(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
@@ -11,8 +19,9 @@ export function coverHtml(book, { w = 64, eager = false, cls = '' } = {}) {
   const [a, b] = HUES[hashStr(book?.title) % HUES.length];
   const h = Math.round(w * 1.5);
   const ph = `<span class="cover-ph" style="background:linear-gradient(150deg,hsl(${a} 70% 45%),hsl(${b} 60% 22%))"><span>${esc(book?.title || '')}</span></span>`;
-  const img = book?.coverUrl
-    ? `<img src="${esc(book.coverUrl)}" alt="" width="${w}" height="${h}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="this.remove()">`
+  const src = coverSrc(book);
+  const img = src
+    ? `<img src="${esc(src)}" alt="" width="${w}" height="${h}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="this.remove()">`
     : '';
   return `<span class="cover ${cls}" style="width:${w}px">${ph}${img}</span>`;
 }
@@ -112,6 +121,15 @@ export function fmtMinutes(min) {
   const h = Math.floor(min / 60);
   const m = min % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
+}
+const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+/** Quando li: '2023-03' → 'mar de 2023'; '2023' → '2023'; '2023-03-10' → '10 mar 2023'; null → 'faz tempo'. */
+export function fmtReadAt(at) {
+  if (!at) return 'faz tempo';
+  const [y, m, d] = String(at).split('-').map(Number);
+  if (!m) return String(y);
+  if (!d) return `${MES[m - 1]} de ${y}`;
+  return `${d} ${MES[m - 1]} ${y}`;
 }
 export const nf = (n) => Number(n || 0).toLocaleString('pt-BR');
 export const authorsOf = (b) => [...new Set(b?.authors || [])].join(', ');

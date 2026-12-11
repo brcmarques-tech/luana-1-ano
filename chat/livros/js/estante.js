@@ -85,8 +85,9 @@ export function mount(box, ctx) {
     const mine = it.entries[St.S.me];
     const e = (ui.who !== 'other' && mine) || it.entries[it.who[0]];
     const avs = ui.who === 'nos' ? `<span class="tile-avs">${it.who.map((u) => avatarHtml(u, 20)).join('')}</span>` : '';
+    const times = e.status === 'lido' ? St.readingsOf(e).length : 0;
     return `<article class="tile" data-open="${esc(it.book.id)}">
-      <span class="tile-cover">${coverHtml(it.book, { w: 110 })}${avs}${e.favorite ? '<span class="tile-fav" aria-label="favorito">❤️</span>' : ''}</span>
+      <span class="tile-cover">${coverHtml(it.book, { w: 110 })}${avs}${e.favorite ? '<span class="tile-fav" aria-label="favorito">❤️</span>' : ''}${times > 1 ? `<span class="tile-times" aria-label="lido ${times} vezes">🔁 ${times}×</span>` : ''}</span>
       <h3 class="clamp2">${esc(it.book.title)}</h3>
       ${e.rating != null ? starsHtml(e.rating, 12) : `<p class="muted small clamp1">${esc(authorsOf(it.book))}</p>`}
     </article>`;
@@ -101,8 +102,24 @@ export function mount(box, ctx) {
       abandonei: ['💤', 'Nada abandonado', 'Que bom! Nenhum livro ficou pelo caminho.'],
     }[ui.tab];
     const sub = ui.who === 'other' ? `${other} ainda não tem livros aqui.` : msgs[2];
-    return `<div class="empty-state"><div class="big">${msgs[0]}</div><h3>${msgs[1]}</h3><p>${esc(sub)}</p>
-      ${ui.who !== 'other' && ui.tab !== 'abandonei' ? '<a class="btn primary" href="#/buscar">🔎 Buscar um livro</a>' : ''}</div>`;
+    const cta = ui.who === 'other' || ui.tab === 'abandonei' ? ''
+      : ui.tab === 'lido' ? '<a class="btn primary" href="#/buscar">✅ Um livro que já li</a><a class="btn ghost" href="#/buscar/varios">＋ Vários de uma vez</a>'
+        : '<a class="btn primary" href="#/buscar">🔎 Buscar um livro</a>';
+    return `<div class="empty-state"><div class="big">${msgs[0]}</div><h3>${msgs[1]}</h3><p>${esc(sub)}</p>${cta}</div>`;
+  }
+
+  // Lidos: por ano em que terminou (o mais recente primeiro); sem data vai para o fim, "há mais tempo"
+  function lidosHtml(items) {
+    const groups = [];
+    for (const it of items) {
+      const e = (ui.who !== 'other' && it.entries[St.S.me]) || it.entries[it.who[0]];
+      const label = e.finishedAt ? String(new Date(e.finishedAt).getFullYear()) : 'Há mais tempo';
+      const g = groups[groups.length - 1];
+      if (g && g.label === label) g.items.push(it); else groups.push({ label, items: [it] });
+    }
+    const add = ui.who !== 'other' ? `<div class="lidos-add"><a class="chip" href="#/buscar">✅ Um que já li</a><a class="chip" href="#/buscar/varios">＋ Vários de uma vez</a></div>` : '';
+    return add + groups.map((g) => `<h3 class="year-h">${esc(g.label)} <span class="count">${g.items.length}</span></h3>
+      <div class="grid">${g.items.map(tileHtml).join('')}</div>`).join('');
   }
 
   function render() {
@@ -123,7 +140,8 @@ export function mount(box, ctx) {
     const items = itemsFor(ui.who, ui.tab);
     const body = !items.length ? emptyHtml()
       : ui.tab === 'lendo' ? `<div class="list">${items.map(rowHtml).join('')}</div>`
-        : `<div class="grid">${items.map(tileHtml).join('')}</div>`;
+        : ui.tab === 'lido' ? lidosHtml(items)
+          : `<div class="grid">${items.map(tileHtml).join('')}</div>`;
     box.innerHTML = heroHtml() + head + tabs + body;
   }
   const schedule = () => { if (!raf) raf = requestAnimationFrame(render); };

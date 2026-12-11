@@ -26,6 +26,9 @@
 .nt-k-citacao { --k: var(--nt-c-citacao, #ff9ec0); }
 .nt-k-destaque { --k: var(--nt-c-destaque, #ffd93d); }
 .nt-k-pergunta { --k: var(--nt-c-pergunta, #9df2c4); }
+.nt-k-ficou { --k: var(--nt-c-ficou, #c9a7ff); }
+.nt-k-personagem { --k: var(--nt-c-personagem, #ffb37a); }
+.nt-k-conversa { --k: var(--nt-c-conversa, #7fe0e0); }
 
 /* ---------- botões base ---------- */
 .nt-btn {

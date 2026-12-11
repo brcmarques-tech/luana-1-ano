@@ -11,6 +11,20 @@ export const KINDS = {
   citacao: { icon: '❝', label: 'Citação', plural: 'Citações', ph: 'Copie a frase do jeitinho que está no livro…' },
   destaque: { icon: '🖍️', label: 'Destaque', plural: 'Destaques', ph: 'O trecho que você passaria marca-texto…' },
   pergunta: { icon: '❓', label: 'Pergunta', plural: 'Perguntas', ph: 'Uma pergunta sobre o livro…' },
+  // anotações de memória (livro já lido)
+  ficou: { icon: '💭', label: 'O que ficou', plural: 'O que ficou', ph: 'O que ficou com você desse livro, mesmo depois de tanto tempo?' },
+  personagem: { icon: '🎭', label: 'Personagem favorito', plural: 'Personagens', ph: 'Quem é o seu personagem favorito? E por quê?' },
+  conversa: { icon: '💬', label: 'Conversa nossa', plural: 'Conversas', ph: 'O que vocês conversaram sobre ele…' },
+};
+// compositor: lendo agora (trecho, página) x já lido (memória, página opcional)
+const READ_KINDS = ['nota', 'citacao', 'destaque', 'pergunta'];
+const MEMO_KINDS = ['ficou', 'citacao', 'personagem', 'conversa', 'nota'];
+const MEMO_LABEL = {
+  ficou: KINDS.ficou,
+  citacao: { icon: '📌', label: 'Citação favorita', ph: 'A frase que nunca saiu da cabeça (a página, se lembrar)…' },
+  personagem: KINDS.personagem,
+  conversa: KINDS.conversa,
+  nota: { icon: '📝', label: 'Livre', ph: 'Qualquer lembrança: onde estava, quem indicou, o que sentiu…' },
 };
 export const REACTS = ['❤️', '😂', '😮', '😢', '🔥', '👏'];
 const NOMES = { bruno: 'Bruno', luana: 'Luana' };
@@ -385,7 +399,7 @@ export class NoteList {
     const L = n._local;
     const pending = !n.id;
     const book = this.mode === 'feed' && n.book ? `<button type="button" class="nt-book" data-act="book" data-book="${esc(n.book.id)}">
-        ${n.book.coverUrl ? `<img src="${esc(n.book.coverUrl)}" alt="" loading="lazy" decoding="async">` : '<span class="nt-book-ph">📖</span>'}
+        ${n.book.coverUrl ? `<img src="${esc(n.book.coverUrl.startsWith('/') ? `${this.ctx.apiUrl}${n.book.coverUrl}?k=${encodeURIComponent(this.ctx.token || '')}` : n.book.coverUrl)}" alt="" loading="lazy" decoding="async">` : '<span class="nt-book-ph">📖</span>'}
         <span class="nt-book-t">${esc(n.book.title || 'Livro')}</span><span class="nt-book-go" aria-hidden="true">›</span></button>` : '';
     const ask = r.ask ? `<div class="nt-ask-banner">💭 ${Pron(n.user)} te perguntou…</div>` : '';
     const page = n.page != null ? `<span class="nt-page">pág. ${esc(n.page)}</span>` : '';
@@ -824,12 +838,16 @@ export function mountNotas(container, ctx) {
   const { me, other } = ctx;
   const bookId = ctx.bookId;
   const draftKey = `livros.rascunho.${bookId}`;
-  const myPage = () => (ctx.entries && ctx.entries[me] && ctx.entries[me].currentPage) || '';
+  // livro que eu já li: anotações de memória (página opcional, sem puxar a página atual)
+  const memo = !!(ctx.entries && ctx.entries[me] && ctx.entries[me].status === 'lido');
+  const CK = memo ? MEMO_KINDS : READ_KINDS;
+  const KL = (k) => (memo && MEMO_LABEL[k]) || KINDS[k];
+  const myPage = () => (memo ? '' : (ctx.entries && ctx.entries[me] && ctx.entries[me].currentPage) || '');
   const pref = store.get(FILTRO_KEY, null) || {};
-  const view = { who: pref.who || 'nos', kind: 'todos', sort: pref.sort || 'page' };
+  const view = { who: pref.who || 'nos', kind: 'todos', sort: (memo ? pref.sortMemo || 'date' : pref.sort) || 'page' };
   const draft = store.get(draftKey, null);
   const comp = {
-    kind: (draft && draft.kind) || 'nota',
+    kind: draft && CK.includes(draft.kind) ? draft.kind : CK[0],
     page: draft && draft.page != null && draft.page !== '' ? draft.page : myPage(),
     text: (draft && draft.text) || '',
     spoiler: !!(draft && draft.spoiler),
@@ -839,12 +857,12 @@ export function mountNotas(container, ctx) {
   container.classList.add('nt-root');
   container.innerHTML = `
     <section class="nt-compose" aria-label="Nova anotação">
-      <div class="nt-kinds" role="radiogroup" aria-label="Tipo">${Object.entries(KINDS).map(([k, K]) => `<button type="button" role="radio" class="nt-kind-btn nt-k-${k}" data-kind="${k}">${K.icon} ${K.label}</button>`).join('')}</div>
+      <div class="nt-kinds" role="radiogroup" aria-label="Tipo">${CK.map((k) => `<button type="button" role="radio" class="nt-kind-btn nt-k-${k}" data-kind="${k}">${KL(k).icon} ${KL(k).label}</button>`).join('')}</div>
       <div class="nt-comp-box">
         <textarea class="nt-ta" rows="2" data-c="text" aria-label="Texto da anotação"></textarea>
         <div class="nt-comp-photo" data-c="photo" hidden></div>
         <div class="nt-row nt-comp-bar">
-          <label class="nt-pg">pág. <input type="number" inputmode="numeric" min="0" data-c="page" aria-label="Página"></label>
+          <label class="nt-pg">pág. <input type="number" inputmode="numeric" min="0" data-c="page" aria-label="Página (opcional)" placeholder="${memo ? 'opc.' : ''}"></label>
           <label class="nt-spoil" title="Fica borrado para quem ainda não chegou nessa página"><input type="checkbox" data-c="spoiler"> 🙈 spoiler</label>
           <span class="nt-grow"></span>
           <button type="button" class="nt-ic nt-ic-lg" data-c="cam" aria-label="Tirar foto do trecho">📷</button>
@@ -889,7 +907,9 @@ export function mountNotas(container, ctx) {
       if (!shown && loaded) {
         emptyEl.innerHTML = list.all().length
           ? 'Nada com esse filtro. <button type="button" class="nt-link" data-c="clear">limpar filtros</button>'
-          : `<div class="nt-empty-ic">✍️</div><b>Nenhuma anotação ainda</b><span>Guarde a primeira frase que te pegou — ${pron(other)} vai ver aqui.</span>`;
+          : memo
+            ? `<div class="nt-empty-ic">💭</div><b>Nenhuma lembrança ainda</b><span>O que ficou desse livro? Uma citação, um personagem, uma conversa de vocês — ${pron(other)} vai ver aqui.</span>`
+            : `<div class="nt-empty-ic">✍️</div><b>Nenhuma anotação ainda</b><span>Guarde a primeira frase que te pegou — ${pron(other)} vai ver aqui.</span>`;
       }
     },
     items(notes) {
@@ -925,14 +945,14 @@ export function mountNotas(container, ctx) {
     const c = { todos: base.length };
     for (const k of Object.keys(KINDS)) c[k] = base.filter((n) => n.kind === k).length;
     const html = `<button type="button" data-v="todos" class="${view.kind === 'todos' ? 'on' : ''}">Tudo <small>${c.todos}</small></button>` +
-      Object.entries(KINDS).map(([k, K]) => `<button type="button" data-v="${k}" class="nt-k-${k}${view.kind === k ? ' on' : ''}" ${c[k] || view.kind === k ? '' : 'disabled'}>${K.icon} ${K.plural} <small>${c[k]}</small></button>`).join('');
+      Object.entries(KINDS).filter(([k]) => c[k] || view.kind === k || CK.includes(k)).map(([k, K]) => `<button type="button" data-v="${k}" class="nt-k-${k}${view.kind === k ? ' on' : ''}" ${c[k] || view.kind === k ? '' : 'disabled'}>${K.icon} ${K.plural} <small>${c[k]}</small></button>`).join('');
     const kEl = q('kinds');
     if (kEl.dataset.h !== html) { kEl.innerHTML = html; kEl.dataset.h = html; }
   }
   function syncBar() {
     q('who').querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.v === view.who); b.setAttribute('aria-selected', b.dataset.v === view.who); });
     q('sort').textContent = view.sort === 'page' ? '↕ por página' : '🕒 recentes';
-    store.set(FILTRO_KEY, { who: view.who, sort: view.sort });
+    store.set(FILTRO_KEY, memo ? { ...pref, who: view.who, sortMemo: view.sort } : { ...pref, who: view.who, sort: view.sort });
   }
   q('who').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view.who = b.dataset.v; syncBar(); list.render(); };
   q('kinds').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view.kind = b.dataset.v; list.render(); };
@@ -943,7 +963,7 @@ export function mountNotas(container, ctx) {
   function syncComp() {
     container.querySelectorAll('.nt-compose .nt-kind-btn').forEach((b) => { const on = b.dataset.kind === comp.kind; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
     container.querySelector('.nt-comp-box').className = `nt-comp-box nt-k-${comp.kind}`;
-    ta.placeholder = comp.kind === 'pergunta' ? `Uma pergunta pra ${pron(other) === 'ela' ? 'ela' : 'ele'} sobre o livro…` : KINDS[comp.kind].ph;
+    ta.placeholder = comp.kind === 'pergunta' ? `Uma pergunta pra ${pron(other) === 'ela' ? 'ela' : 'ele'} sobre o livro…` : KL(comp.kind).ph;
     saveBtn.disabled = !comp.text.trim() && !comp.photo;
   }
   ta.value = comp.text;
@@ -953,7 +973,7 @@ export function mountNotas(container, ctx) {
   const saveDraft = () => {
     clearTimeout(draftT);
     draftT = setTimeout(() => {
-      if (comp.text.trim() || comp.spoiler || comp.kind !== 'nota') store.set(draftKey, { kind: comp.kind, page: comp.page, text: comp.text, spoiler: comp.spoiler });
+      if (comp.text.trim() || comp.spoiler || comp.kind !== CK[0]) store.set(draftKey, { kind: comp.kind, page: comp.page, text: comp.text, spoiler: comp.spoiler });
       else store.del(draftKey);
     }, 250);
   };
