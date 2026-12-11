@@ -158,10 +158,8 @@ export const CAPITULOS = [
 ];
 
 // ---- fotos que abrem nos fogos grandes (quadradas, leves) ------------------
-export const FOTOS_FOGOS = [
-  'fotos/fogo-04.webp', 'fotos/fogo-06.webp', 'fotos/fogo-15.webp', 'fotos/fogo-27.webp',
-  'fotos/fogo-47.webp', 'fotos/fogo-50.webp', 'fotos/fogo-02.webp', 'fotos/fogo-24.webp',
-  'fotos/fogo-34.webp', 'fotos/fogo-18.webp',
+export const FOTOS_FOGOS = [ // as fotos novas do Bruno (Downloads/Fotos, fev–mai 2026), recorte quadrado
+  'fotos/nf-07.webp', 'fotos/nf-05.webp', 'fotos/nf-09.webp', 'fotos/nf-02.webp', 'fotos/nf-06.webp', 'fotos/nf-10.webp', 'fotos/nf-13.webp', 'fotos/nf-04.webp', 'fotos/nf-12.webp', 'fotos/nf-08.webp', 'fotos/nf-11.webp', 'fotos/nf-03.webp', 'fotos/nf-01.webp',
 ];
 
 // ---- vídeo da virada (o Bruno grava) ----------------------------------------
