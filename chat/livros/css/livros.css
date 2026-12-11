@@ -112,6 +112,7 @@ h1, h2, h3, p { margin: 0; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
   flex: none; border: 0; background: none; padding: 8px 3px; margin-right: 2px; font-size: 14px; font-weight: 700; color: var(--muted);
+  min-height: 44px; min-width: 44px; /* alvo de dedo ("Lidos" tinha 41x38) */
   border-bottom: 3px solid transparent;
 }
 .tab.on { color: var(--text); border-bottom-color: var(--pink); }

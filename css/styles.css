@@ -1347,8 +1347,8 @@ body.screen-loading .hud {
   background: rgba(255,255,255,0.08);
   border: 1px solid rgba(255,255,255,0.2);
   color: #fff;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   font-size: 1rem;
   cursor: pointer;
@@ -3301,8 +3301,8 @@ body.keyboard-open .screen.active {
   position: absolute;
   top: 14px;
   right: 14px;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3500,10 +3500,10 @@ body.keyboard-open .screen.active {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: var(--text);
-  width: 32px;
-  height: 32px;
+  width: 44px; /* alvo de dedo */
+  height: 44px;
   border-radius: 50%;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -5351,8 +5351,8 @@ body:has(#screen-constellation.active) .pet--dead {
   background: rgba(255,255,255,0.15);
   border: 1px solid rgba(255,255,255,0.3);
   color: white;
-  width: 36px;
-  height: 36px;
+  width: 44px; /* alvo de dedo */
+  height: 44px;
   border-radius: 50%;
   font-size: 1rem;
   cursor: pointer;
