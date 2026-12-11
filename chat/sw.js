@@ -4,7 +4,7 @@
 // - push: notificação só se não houver janela do chat visível (mensagem); chamada sempre toca
 //   (o servidor só manda o push de chamada quando nenhuma aba do outro está visível)
 
-const VERSION = 'nos-chat-v8';
+const VERSION = 'nos-chat-v9';
 const SCOPE = new URL(self.registration.scope);
 const SCOPE_PATH = SCOPE.pathname; // ex.: /chat/
 const INDEX = new URL('./', SCOPE).href;
