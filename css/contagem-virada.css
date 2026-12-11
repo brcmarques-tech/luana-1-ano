@@ -71,3 +71,120 @@ body.screen-loading .contagem-virada { opacity: 0; }
   .contagem-virada { transition: none; }
   .contagem-virada.quase { animation: none; }
 }
+
+/* ===== últimas 24 h: a contagem em TELA INTEIRA, por cima do site =====
+   céu roxo da virada, estrelas leves (box-shadow, só opacidade anima),
+   números gigantes tabulares (largura fixa: nada pula) */
+html.cv-tela-on, html.cv-tela-on body { overflow: hidden; }
+html.cv-tela-on .contagem-virada { opacity: 0; }
+
+.cv-tela {
+  position: fixed;
+  inset: 0;
+  z-index: 9996; /* por cima do site; o aviso de paisagem e afins continuam acima */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: max(env(safe-area-inset-top, 0px), 24px) 20px max(env(safe-area-inset-bottom, 0px), 20px);
+  background:
+    radial-gradient(120% 70% at 50% 100%, rgba(255, 94, 138, 0.22), transparent 60%),
+    radial-gradient(90% 60% at 50% 0%, #2a1448, transparent 70%),
+    linear-gradient(#12061f, var(--bg, #1a0a2e) 55%, #241040);
+  color: var(--text, #fff);
+  text-align: center;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  font-family: var(--font-body, 'Quicksand', system-ui, sans-serif);
+}
+.cv-tela.on { opacity: 1; }
+
+.cv-ceu, .cv-ceu i { position: absolute; inset: 0; pointer-events: none; }
+.cv-ceu i {
+  inset: auto;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  border-radius: 50%;
+  background: transparent;
+  animation: cv-pisca 4.5s ease-in-out infinite;
+}
+.cv-ceu i:nth-child(2) { width: 2px; height: 2px; animation-duration: 6.5s; animation-delay: -2s; }
+.cv-ceu i:nth-child(3) { width: 2px; height: 2px; animation-duration: 8s; animation-delay: -5s; }
+@keyframes cv-pisca { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+.cv-meio {
+  position: relative;
+  transform: translateY(12px);
+  transition: transform 0.9s cubic-bezier(.2, .8, .2, 1);
+}
+.cv-tela.on .cv-meio { transform: none; }
+
+.cv-t1 {
+  font: 700 clamp(30px, 9.5vw, 44px)/1.1 var(--font-display, 'Caveat', cursive);
+  color: var(--text-soft, #e0d5f0);
+  margin: 0 0 14px;
+}
+.cv-relogio {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  font: 700 clamp(52px, 17vw, 96px)/1 var(--font-body, 'Quicksand', system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  color: #fff;
+  text-shadow: 0 0 28px rgba(255, 94, 138, 0.45), 0 4px 18px rgba(0, 0, 0, 0.5);
+}
+.cv-relogio span { display: inline-block; width: 1.25em; }
+.cv-relogio b {
+  font-weight: 700;
+  color: var(--pink, #ff5e8a);
+  width: 0.4em;
+  display: inline-block;
+  transform: translateY(-0.06em);
+  animation: cv-dois-pontos 1s steps(1) infinite;
+}
+@keyframes cv-dois-pontos { 50% { opacity: 0.35; } }
+.cv-legenda {
+  margin: 8px 0 0;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(224, 213, 240, 0.6);
+  font-size: clamp(10px, 3vw, 13px);
+}
+/* cada legenda embaixo do seu par de números (mesmas larguras do relógio) */
+.cv-legenda span { width: calc(clamp(52px, 17vw, 96px) * 1.25); }
+.cv-legenda span + span { margin-left: calc(clamp(52px, 17vw, 96px) * 0.4); }
+.cv-t2 {
+  margin: 26px 0 0;
+  font: 700 clamp(22px, 6.5vw, 30px)/1.2 var(--font-display, 'Caveat', cursive);
+  color: var(--yellow, #ffd93d);
+}
+
+/* saída escondida do Bruno (segurar o relógio 3 s): campo do código, discreto */
+.cv-relogio { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.cv-chave { position: absolute; left: 50%; bottom: max(env(safe-area-inset-bottom, 0px), 26px); transform: translateX(-50%); }
+.cv-chave input {
+  width: 9em;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(224, 213, 240, 0.25);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  text-align: center;
+  letter-spacing: 0.3em;
+  font: 600 16px/1 var(--font-body, 'Quicksand', system-ui, sans-serif); /* 16px: sem zoom no iPhone */
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-tela, .cv-meio { transition: none; }
+  .cv-ceu i, .cv-relogio b { animation: none; }
+}
