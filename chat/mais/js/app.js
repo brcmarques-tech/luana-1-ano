@@ -47,6 +47,12 @@ let filho = 0; // profundidade dentro do quadro aberto
 let visivel = !EMBED;
 let logado = false;
 let meP = null;
+// ☁️ Armazenamento: só o Bruno (cartão no topo da grade, js/uso.js)
+let uso = null;
+function ligarUso() {
+  if (S.me !== 'bruno' || uso || !logado) return;
+  uso = import('./uso.js').then((m) => { m.montarUso($('uso-slot')); return m; }).catch(() => null);
+}
 
 const ehQuadro = () => !!(tela && ITENS[tela].quadro);
 const prof = () => (tela ? 1 : 0) + (ehQuadro() ? filho : pilha.length);
@@ -184,6 +190,7 @@ function fecharTela() {
     contarVisivel();
   }
   pintarSubs();
+  uso?.then((m) => m?.atualizar());
 }
 
 function mostrarPortao(box) {
@@ -203,6 +210,7 @@ const SOM_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5
 
 function montarGrade() {
   $('grade').innerHTML = `<header class="grade-topo"><h1>Mais <span>💛</span></h1><p>tudo que é nosso, num lugar só</p></header>
+    <div id="uso-slot" class="uso-slot" hidden></div>
     <div class="atalhos">${ORDEM.map((k, i) => {
       const it = ITENS[k];
       return `<a class="atalho" href="?ir=${k}" data-item="${k}" style="--i:${i};--capa:url('${it.capa}')">
@@ -348,7 +356,8 @@ async function boot() {
   }
   document.documentElement.dataset.ready = '1';
   if (!logado) return;
-  meP = carregarMe().catch(() => {});
+  ligarUso();
+  meP = carregarMe().then(ligarUso).catch(() => {});
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 250));
   idle(() => { previa(); import('./datas.js'); import('./sonhos.js'); import('./cartas.js'); });
 }
