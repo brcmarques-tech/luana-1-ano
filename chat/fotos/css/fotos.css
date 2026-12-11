@@ -1,0 +1,42 @@
+/* Fotos — álbum e "da conversa" */
+.acoes-album { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+.acoes-album .dica { flex: 1 0 100%; font-size: 12px; color: var(--muted); }
+.so-pc { display: none; }
+@media (hover: hover) and (pointer: fine) { .so-pc { display: inline; } }
+.dica-chat { font-size: 13px; color: var(--text-soft); margin: 12px 2px 4px; }
+
+/* grade virtualizada: linhas absolutas dentro de um host com a altura total */
+.grade { position: relative; margin-top: 4px; contain: layout; }
+.gl { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.gl-cab { display: flex; align-items: flex-end; padding: 0 2px 8px; font-family: 'Caveat', cursive; font-size: 24px; font-weight: 700; color: var(--yellow); text-transform: lowercase; }
+.gl-fotos { display: grid; gap: 3px; }
+.cel {
+  position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; overflow: hidden; border-radius: 6px;
+  background: linear-gradient(135deg, #2f1650, #3a1f5e); -webkit-touch-callout: none; user-select: none;
+}
+.cel-th { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(8px); transform: scale(1.1); }
+.cel-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+.cel-img.ok { opacity: 1; }
+.cel:active { filter: brightness(1.15); }
+.cel-check { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.25); display: none; }
+.selecionando .cel-check { display: block; }
+.cel.sel { outline: 3px solid var(--pink); outline-offset: -3px; }
+.cel.sel .cel-img { transform: scale(.9); border-radius: 6px; transition: transform .12s, opacity .25s; }
+.cel.sel .cel-check { background: var(--pink); border-color: var(--pink); }
+.cel.sel .cel-check::after { content: '✓'; display: grid; place-items: center; height: 100%; font-size: 13px; font-weight: 700; color: #fff; }
+.cel-exp { position: absolute; left: 5px; bottom: 5px; font-size: 11px; font-weight: 700; background: rgba(0,0,0,.55); padding: 2px 6px; border-radius: 99px; }
+.cel-exp.urgente { background: var(--pink-dark); }
+.cel-play { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+
+.grade-sk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-top: 8px; }
+.grade-sk .sk { aspect-ratio: 1; border-radius: 6px; }
+.fim-grade { text-align: center; color: var(--muted); font-size: 13px; padding: 22px 0; }
+
+/* barra da seleção múltipla */
+.barra-selecao {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + var(--safe-bottom)); z-index: 60;
+  width: min(560px, calc(100% - 20px)); display: flex; align-items: center; gap: 6px;
+  background: rgba(42, 20, 72, .97); border: 1px solid var(--line); border-radius: 999px; padding: 6px 8px; box-shadow: 0 8px 30px rgba(0,0,0,.5);
+  animation: sobe .18s ease-out;
+}
+.sel-n { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
