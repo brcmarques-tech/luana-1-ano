@@ -185,6 +185,7 @@ export function abrir(root, { info, resumo, empilhar, voltar, toast }) {
   st.q = q;
   // a barra de cima ganha fundo ao rolar: o título da capa não passa por baixo do "← mapa"
   root.classList.remove('rolou');
+  fixarAlturaCapa(root, true);
   const rolo = q('.lg-rolo');
   rolo.addEventListener('scroll', () => root.classList.toggle('rolou', rolo.scrollTop > 24), { passive: true });
 
@@ -289,6 +290,16 @@ function cliques(e) {
 }
 
 // ===================== capa =====================
+// altura da capa em px, medida ao abrir: com 62vh ela encolhia/crescia junto com o teclado
+// (o app encolhe a aba) e tudo embaixo pulava (CLS 0,4 ao fechar o teclado). Só muda se a
+// largura mudar (girou o celular).
+let larguraCapa = 0;
+function fixarAlturaCapa(root, forcar = false) {
+  if (!forcar && innerWidth === larguraCapa) return;
+  larguraCapa = innerWidth;
+  root.style.setProperty('--capa-h', Math.round(Math.max(300, Math.min(innerHeight * 0.62, 520))) + 'px');
+}
+addEventListener('resize', () => { if (st) fixarAlturaCapa(st.root); });
 const fotos = () => st.place?.photos || [];
 function sequenciaCapa() {
   const f = st.place?.photos || (st.place?.cover ? [st.place.cover] : []);

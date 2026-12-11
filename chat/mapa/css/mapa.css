@@ -208,7 +208,7 @@ body[data-nivel="mundo"] .pino b { display: none; }
 }
 
 .capa {
-  position: relative; height: min(62vh, 520px); min-height: 300px; overflow: hidden; background: var(--bg-soft);
+  position: relative; height: var(--capa-h, min(62vh, 520px)); min-height: 300px; overflow: hidden; background: var(--bg-soft);
   touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer;
 }
 .capa img {
