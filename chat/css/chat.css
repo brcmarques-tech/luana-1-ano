@@ -120,7 +120,7 @@ a { color: var(--yellow); }
 .icon-btn {
   background: none;
   border: 0;
-  width: 42px; height: 42px;
+  width: 44px; height: 44px;
   border-radius: 50%;
   font-size: 20px;
   display: inline-grid;
@@ -135,7 +135,12 @@ a { color: var(--yellow); }
 @media (max-width: 380px) {
   .topbar { gap: 2px; padding-left: 8px; padding-right: 2px; }
   .topbar .avatar { margin-right: 6px; }
-  .topbar .icon-btn { width: 36px; }
+  .topbar .icon-btn { width: 44px; } /* alvo de dedo: nunca menos de 44 */
+}
+/* /chat/ aberto direto (5 ícones, com o 📚) em 320–340 px: o espaço sai do avatar e dos vãos */
+@media (max-width: 340px) {
+  html:not(.embed) .topbar { gap: 0; padding-left: 6px; }
+  html:not(.embed) .topbar .avatar { width: 34px; height: 34px; margin-right: 2px; }
 }
 
 .conn-banner, .info-banner {
@@ -259,8 +264,8 @@ a { color: var(--yellow); }
 
 .reactions {
   position: absolute;
-  bottom: -14px;
-  right: 8px;
+  bottom: -20px; /* abaixo da hora, à esquerda: o selo não cobre mais a hora da bolha */
+  left: 8px;
   background: var(--bg-soft);
   border: 2px solid var(--bg);
   border-radius: 12px;
@@ -269,8 +274,7 @@ a { color: var(--yellow); }
   line-height: 22px;
   z-index: 1;
 }
-.row:not(.mine) .reactions { right: auto; left: 8px; }
-.row.has-react { margin-bottom: 14px; }
+.row.has-react { margin-bottom: 20px; }
 
 /* citação */
 .quote {
@@ -336,7 +340,7 @@ a { color: var(--yellow); }
 /* áudio */
 .audio { display: flex; align-items: center; gap: 8px; width: min(64vw, 260px); padding: 2px 0; }
 .audio-play {
-  width: 38px; height: 38px; border-radius: 50%; border: 0; flex: none;
+  width: 44px; height: 44px; border-radius: 50%; border: 0; flex: none;
   background: rgba(255, 255, 255, 0.18); font-size: 15px; display: grid; place-items: center;
 }
 .audio-track { flex: 1; min-width: 0; }
@@ -406,7 +410,7 @@ a { color: var(--yellow); }
   min-height: 48px;
   padding: 3px 6px 3px 2px;
 }
-.input-wrap .attach { width: 40px; height: 42px; font-size: 19px; }
+.input-wrap .attach { width: 44px; height: 44px; margin: -1px 0; font-size: 19px; }
 #input {
   flex: 1; min-width: 0;
   border: 0; outline: 0; resize: none; background: transparent; color: var(--text);
