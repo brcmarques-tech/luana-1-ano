@@ -107,6 +107,7 @@ export async function prepararFoto(file) {
     c.height = h;
     c.getContext('2d').drawImage(img, 0, 0, w, h);
     let blob = await paraBlob(c, QUALIDADE);
+    c.width = c.height = 0; // iPhone: o Safari tem teto de memória de canvas somando todos; solta já (lote de muitas fotos)
     // JPEG pequeno que já cabe: manda o original se ele for menor
     if (k === 1 && /jpe?g/i.test(file.type) && file.size < (blob?.size || Infinity)) blob = file;
     if (!blob) throw new Error('não deu para comprimir');
