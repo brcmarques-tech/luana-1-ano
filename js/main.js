@@ -74,6 +74,9 @@ initAdmin();
 initMusic();
 initMobileKeyboard();
 
+// selo "faltam … pra nossa virada 🎆" (some sozinho depois da virada); fora do caminho do boot
+import('./contagem-virada.js?v=1').then((m) => m.iniciar()).catch(() => {});
+
 
 // ===== botão de voltar global =====
 
