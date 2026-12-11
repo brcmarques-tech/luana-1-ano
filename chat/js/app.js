@@ -1536,6 +1536,29 @@ if (!EMBED) {
     maybeMarkRead();
   });
 }
+// folhas (anexar, menu ⋮, toque longo) e avisos (modal) também são camadas:
+// sem isso o voltar do Android saía da aba e a folha ficava aberta lá atrás
+function watchLayer(el, dismiss) {
+  let entry = null;
+  new MutationObserver(() => {
+    if (!el.hidden && !entry) {
+      pushLayer(el.id, () => { entry = null; if (!el.hidden) dismiss(); });
+      entry = layers[layers.length - 1];
+    } else if (el.hidden && entry) {
+      // fechou pelo próprio botão: tira a camada sem fechar de novo
+      const e = entry;
+      entry = null;
+      e.close = () => {};
+      const i = layers.indexOf(e);
+      if (i < 0) return;
+      if (i === layers.length - 1) closeTop();
+      else {
+        layers.splice(i, 1);
+        if (EMBED) toParent({ type: 'nos:depth', depth: layers.length });
+      }
+    }
+  }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+}
 
 // ================= visualizador =================
 function openViewer(m) {
@@ -1908,6 +1931,11 @@ function wireUi() {
   send.addEventListener('contextmenu', (e) => e.preventDefault());
 
   $('reply-cancel').onclick = clearReply;
+
+  // voltar do Android fecha folhas e avisos
+  for (const id of ['attach-sheet', 'menu-sheet']) watchLayer($(id), () => { $(id).hidden = true; });
+  watchLayer($('ctx-sheet'), closeCtx);
+  watchLayer($('modal'), () => $('modal').click()); // = tocar fora: fecha sem escolher
 
   // anexos
   $('btn-attach').onclick = () => { $('attach-sheet').hidden = false; };
