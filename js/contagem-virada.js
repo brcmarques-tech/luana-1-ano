@@ -12,18 +12,29 @@
 // não vem, mostra pelo relógio do celular corrigido pela última diferença
 // conhecida (só para MOSTRAR — liberar algo nunca depende disto).
 //
-// Teste só em localhost: ?contagem=1dia (finge que falta 23:59:59).
+// Teste só em localhost — ou no aparelho em prévia do Bruno (js/previa.js):
+// ?contagem=1dia (finge que falta 23:59:59) · ?contagem=normal (volta ao normal).
+// Na prévia, sem o teste, o aparelho já está no 2.0: sem selo de contagem.
 import { LANCAMENTO_2_0, horaConfirmada, sincronizar, agoraParaMostrar } from './lancamento.js';
 
 const DIA = 86400e3;
 const pad = (n) => String(n).padStart(2, '0');
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+// aparelho em prévia do Bruno (marca de até 12 h; quem libera o 2.0 é o servidor, em js/previa.js)
+const PREVIA = (() => {
+  try {
+    const m = JSON.parse(localStorage.getItem('nos.previa') || 'null');
+    const idade = Date.now() - Number(m?.em);
+    return idade >= 0 && idade < 12 * 3600e3;
+  } catch { return false; }
+})();
 
 const teste1dia = (() => {
-  if (!LOCAL) return false;
+  if (!LOCAL && !PREVIA) return false;
   const p = new URLSearchParams(location.search).get('contagem');
   try {
     if (p === '1dia') sessionStorage.setItem('contagem_teste', '1dia');
+    else if (p === 'normal') sessionStorage.removeItem('contagem_teste');
     return sessionStorage.getItem('contagem_teste') === '1dia';
   } catch { return p === '1dia'; }
 })();
@@ -44,6 +55,7 @@ const jaPassou = () => {
   try {
     if (localStorage.getItem('luana_2_0')) return true; // já liberou neste aparelho
     if (sessionStorage.getItem('lancamento_teste') === 'ja') return true; // teste (localhost)
+    if (PREVIA && !teste1dia) return true; // prévia do Bruno: já está no 2.0
   } catch { /* sem storage */ }
   return false;
 };

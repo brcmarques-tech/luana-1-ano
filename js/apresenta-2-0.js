@@ -14,7 +14,9 @@
 //
 // Aberto direto numa aba (?aba= da notificação): não atrapalha — espera ela
 // voltar pro Início e roda lá.
-// Teste só em localhost: ?lancamento=ja&apresenta=1 força rodar de novo.
+// Teste só em localhost: ?lancamento=ja&apresenta=1 força rodar de novo. Na prévia
+// do Bruno (js/previa.js; o app só abriu porque o servidor confirmou) ?apresenta=1
+// também força — é o que o "abrir o nosso app 💛" da virada manda na prévia.
 // Sons (CC0): brilho.mp3 = "Wind Chime (G-003)" GnoteSoundz (freesound 169855);
 // subida.mp3 = "Swipe Whoosh" qubodup (freesound 60007), o mesmo da virada.
 
@@ -41,7 +43,14 @@ let rodando = false;
 
 /** gancho do app-tabs: decide se (e quando) a apresentação roda. */
 export function apresentar({ go, pedida = null, viaVirada = false } = {}) {
-  const forcar = LOCAL && new URLSearchParams(location.search).get('apresenta') === '1';
+  const previa = (() => { try { return !LOCAL && !!localStorage.getItem('nos.previa'); } catch { return false; } })();
+  const forcar = (LOCAL || previa) && new URLSearchParams(location.search).get('apresenta') === '1';
+  if (forcar && previa) { // recarregar não repete
+    const p = new URLSearchParams(location.search);
+    p.delete('apresenta');
+    const q = p.toString();
+    history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
+  }
   if (!forcar && jaFoi()) return;
   const noInicio = () => !root.classList.contains('tab-on');
   if (forcar || viaVirada || (!pedida && noInicio())) {

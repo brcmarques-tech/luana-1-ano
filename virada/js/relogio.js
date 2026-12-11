@@ -12,14 +12,22 @@
 //   ?virada=depois    → 1º de janeiro, 03:00 (abre direto no "Feliz 2027")
 //   ?agora=2026-12-31T23:59:30   → qualquer horário (Brasília)
 //   ?carta=aberta     → finge que já é 31/12/2027 23:59 só para a carta
+// Também valem na PRÉVIA do Bruno (js/previa.js): aparelho marcado + token do
+// Bruno confirmado pelo SERVIDOR (GET /chat/me). Sem a marca nem se pergunta nada.
 
 import { HORA_HISTORIA, HORA_VIRADA, HORA_CARTA } from './dados.js';
 
 // localhost ou o PC na rede de casa (testar no celular pelo Wi-Fi); em produção nunca
 export const ehLocal = ['localhost', '127.0.0.1'].includes(location.hostname) || /^(192\.168|10)\.\d+\.\d+$/.test(location.hostname);
+const marcadoPrevia = (() => { try { return !ehLocal && !!localStorage.getItem('nos.previa'); } catch { return false; } })();
+/** prévia do Bruno confirmada pelo servidor (fora de localhost). */
+export const previa = marcadoPrevia
+  ? await import('../../js/previa.js').then((m) => m.confirmar({ prazo: 12000 })).catch(() => false)
+  : false;
+const atalhos = ehLocal || previa;
 const params = new URLSearchParams(location.search);
-export const modoTeste = ehLocal ? params.get('virada') : null;
-export const cartaAberta = ehLocal && params.get('carta') === 'aberta';
+export const modoTeste = atalhos ? params.get('virada') : null;
+export const cartaAberta = atalhos && params.get('carta') === 'aberta';
 
 const ALVOS = {
   antes: HORA_HISTORIA - 2 * 3600e3,
@@ -82,7 +90,7 @@ function offsetGuardado() {
 }
 
 export async function iniciarRelogio() {
-  const agoraParam = ehLocal ? params.get('agora') : null;
+  const agoraParam = atalhos ? params.get('agora') : null;
   if (modoTeste && ALVOS[modoTeste] != null) {
     offset = ALVOS[modoTeste] - Date.now();
     fixo = true;
