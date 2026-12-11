@@ -96,7 +96,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .convite h2 { margin: 8px 0 4px; font: 700 30px/1.05 var(--hand); color: var(--yellow); }
 .convite p { margin: 0 0 16px; color: var(--text-soft); }
 .convite p small { display: block; margin-top: 6px; font-size: 12px; }
-.convite .pontinhos { color: var(--pink); margin: 0 0 16px; }
+.convite .pontinhos { display: flex; justify-content: center; color: var(--pink); margin: 0 0 16px; } /* numa linha só, acima do cancelar */
 .convite .pontinhos span { width: 8px; height: 8px; }
 .convite-acoes { display: flex; gap: 10px; }
 .convite-acoes .btn { flex: 1; }
