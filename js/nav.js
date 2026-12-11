@@ -2,7 +2,7 @@
 // Cada screen registra um callback onEnter(name) opcional via registerScreenEnter.
 
 import { animeTransition } from './transitions.js';
-import { playTrack, preloadTrack, primeTrack } from './music.js';
+import { playTrack, preloadTrack, primeTrack, stopMusic } from './music.js';
 import { updateHUDForScreen } from './hud.js';
 
 const SCREEN_IDS = [
@@ -27,7 +27,6 @@ const ANIME_TRANSITION_SCREENS = new Set([
 
 // música padrão por tela (algumas calculam dinamicamente, override no main)
 const SCREEN_TRACK = {
-  gate:     'gate',
   welcome:  'welcome',
   hanami:   'hanami',
   timeline:    'timeline-01',
@@ -91,7 +90,8 @@ export const goToScreen = async (name, { fromHistory = false } = {}) => {
   }
 
   // se voltou pra gate, zera o histórico (é "reset")
-  if (name === 'gate') _history.length = 0;
+  // e a tela inicial fica em silêncio: música só depois do "Sim"
+  if (name === 'gate') { _history.length = 0; stopMusic(); }
 
   Object.entries(screens).forEach(([key, el]) => {
     if (!el) return;

@@ -60,7 +60,8 @@ export const initGate = ({ onConfirm }) => {
 
   btnYes.addEventListener('click', () => {
     haptic(HAPTIC.tap);
-    playTrack('gate');
+    // a música só começa aqui, no toque do "Sim" — a tela do gate abre em silêncio
+    playTrack('welcome');
     spawnConfetti(40);
     unlock('first-step');
     setTimeout(onConfirm, 350);

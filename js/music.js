@@ -6,7 +6,12 @@ const AUDIO_BASE = 'assets/audio';
 // atribuições fixas — lidas do content-override (admin) ou fallback em MUSIC_DEFAULTS
 const TRACK_MAP = applyOverride('music', MUSIC_DEFAULTS);
 
-const resolveKey = (key) => TRACK_MAP[key] ?? key;
+// "Céu Azul" saiu do app (pedido do Bruno): nem por override do admin ela volta
+const FORA = new Set(['ceu-azul']);
+const resolveKey = (key) => {
+  const f = TRACK_MAP[key] ?? key;
+  return FORA.has(f) ? (FORA.has(MUSIC_DEFAULTS[key]) ? 'beautiful-things' : MUSIC_DEFAULTS[key] ?? 'beautiful-things') : f;
+};
 
 export const resolvedTrack = resolveKey;
 

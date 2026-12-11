@@ -1,7 +1,7 @@
 // Atribuição fixa de faixas por tela. Editável pelo painel admin → aba Músicas.
 
 export const MUSIC_DEFAULTS = {
-  gate:           'ceu-azul',
+  gate:           'beautiful-things', // não toca sozinha: só começa no "Sim" (gate.js)
   welcome:        'beautiful-things',
   hanami:         'angelical',
   loves:          'ceilings',
@@ -18,7 +18,6 @@ export const POOL = [
   'bem',
   'blinding-lights',
   'boulevard-of-broken-dreams',
-  'ceu-azul',
   'ceilings',
   'choose-me',
   'clocks',
