@@ -127,9 +127,11 @@ function pintar() {
     if (!porMes.has(m.month)) porMes.set(m.month, []);
     porMes.get(m.month).push(m);
   }
+  // de baixo pra cima (pedido do Bruno): o mais novo no topo, o começo (jun/2025) lá embaixo
+  for (const l of porMes.values()) l.reverse();
   const quer = [];
   let anoAnt = null;
-  for (const ym of faixaDeMeses()) {
+  for (const ym of faixaDeMeses().reverse()) {
     const ano = ym.slice(0, 4);
     if (ano !== anoAnt) { quer.push({ chave: 'a' + ano, tipo: 'ano', ano }); anoAnt = ano; }
     quer.push({ chave: 'm' + ym + (porMes.has(ym) ? '' : '-v'), tipo: porMes.has(ym) ? 'mes' : 'vazio', ym, ms: porMes.get(ym) || [] });
