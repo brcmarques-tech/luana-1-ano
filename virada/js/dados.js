@@ -174,11 +174,16 @@ export const VIDEO_VIRADA = '';
 // (cópia leve 720x1280). `video: ''` = o cartão não aparece.
 export const NOSSA_VIRADA = { video: 'video/nossa-virada.mp4', capa: 'video/nossa-virada.webp' };
 
-// ---- carta selada até 31/12/2027 23:59 --------------------------------------
+// ---- carta do Bruno, abre logo depois da virada ------------------------------
 // Atenção: o texto vai no código da página (dá pra ver pelo "ver código-fonte").
-// TODO Bruno: escrever a carta (parágrafos separados por linha em branco).
 export const CARTA_2027 = {
-  titulo: 'pra você, no fim de 2027 💛',
-  texto: `[TODO Bruno: escreva aqui a carta que ela só vai poder abrir em 31/12/2027 às 23:59]`,
-  assinatura: '— Bruno',
+  titulo: 'pra você 💛',
+  texto: `Feliz Ano Novo, meu amor!
+
+Que este novo ciclo nos traga ainda mais paz, saúde e motivos para sorrir juntos.
+
+Este ano tem um brilho ainda mais especial, porque finalmente vamos dizer o nosso "sim" no altar e começar um novo capítulo como marido e mulher.
+
+Mal posso esperar por tudo o que vamos viver. Te amo infinitamente!`,
+  assinatura: 'Do TEU e para sempre TEU Bruno',
 };
