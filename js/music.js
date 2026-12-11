@@ -25,9 +25,16 @@ const FADE_MS = 1400;
 
 const _fadeTimers = new Map();
 
+// iPhone: o volume de <audio> é só leitura (fica sempre 1). Lá o fade não existe,
+// então a troca é seca — senão as duas músicas tocam no máximo juntas até a pausa.
+const VOL_FIXO = (() => {
+  try { const a = new Audio(); a.volume = 0.5; return a.volume !== 0.5; } catch { return false; }
+})();
+
 const fadeVolume = (el, from, to, ms, onDone) => {
   const existing = _fadeTimers.get(el);
   if (existing !== undefined) clearInterval(existing);
+  if (VOL_FIXO) { _fadeTimers.delete(el); el.volume = to; onDone?.(); return; }
 
   const steps = 20;
   const stepMs = ms / steps;
