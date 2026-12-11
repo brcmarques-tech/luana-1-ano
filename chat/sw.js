@@ -4,15 +4,28 @@
 // - push: notificação só se não houver janela do chat visível (mensagem); chamada sempre toca
 //   (o servidor só manda o push de chamada quando nenhuma aba do outro está visível)
 
-const VERSION = 'nos-chat-v5';
+const VERSION = 'nos-chat-v6';
 const SCOPE = new URL(self.registration.scope);
 const SCOPE_PATH = SCOPE.pathname; // ex.: /chat/
 const INDEX = new URL('./', SCOPE).href;
-// módulo de livros (/chat/livros/) tem o próprio index.html
-const LIVROS_PATH = SCOPE_PATH + 'livros/';
-const LIVROS_INDEX = new URL('livros/', SCOPE).href;
-// janela "do chat" = dentro de /chat/ mas fora de /chat/livros/
-const isChatUrl = (u) => { const p = new URL(u).pathname; return p.startsWith(SCOPE_PATH) && !p.startsWith(LIVROS_PATH); };
+// cada subpasta (/chat/livros/, /chat/mapa/, /chat/linha/, /chat/fotos/, /chat/mais/,
+// /chat/jogos/, /chat/videos/…) é um app com o próprio index.html. subApp('/chat/mapa/x') → 'mapa';
+// arquivo solto na raiz (/chat/teste-chamada.html) ou a raiz → null
+const subApp = (pathname) => {
+  if (!pathname.startsWith(SCOPE_PATH)) return null;
+  const rest = pathname.slice(SCOPE_PATH.length);
+  const i = rest.indexOf('/');
+  return i > 0 ? rest.slice(0, i) : null;
+};
+// chave de cache da navegação: o index.html da subpasta, o próprio .html, ou o index do chat
+const navKey = (url) => {
+  const app = subApp(url.pathname);
+  if (app) return new URL(app + '/', SCOPE).href;
+  if (url.pathname.endsWith('.html') && url.pathname !== SCOPE_PATH + 'index.html') return null;
+  return INDEX;
+};
+// janela "do chat" = dentro de /chat/ mas fora das subpastas
+const isChatUrl = (u) => { const p = new URL(u).pathname; return p.startsWith(SCOPE_PATH) && !subApp(p); };
 
 const SHELL = [
   './',
@@ -61,9 +74,8 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     if (!url.pathname.startsWith(SCOPE_PATH)) return;
-    // cada app com o seu shell; os arquivos de livros entram no cache em tempo de uso (SWR)
-    const key = url.pathname.startsWith(LIVROS_PATH) ? LIVROS_INDEX : INDEX;
-    event.respondWith(swr(event, req, key));
+    // cada app com o seu shell; os arquivos das subpastas entram no cache em tempo de uso (SWR)
+    event.respondWith(swr(event, req, navKey(url) || undefined));
     return;
   }
   if (url.pathname.startsWith(SCOPE_PATH) || url.pathname.startsWith('/assets/') || url.pathname === '/js/lancamento.js' || url.pathname === '/js/som.js') {

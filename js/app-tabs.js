@@ -1,4 +1,4 @@
-// Casca do app: barra de abas embaixo — Início · Conversa · Livros.
+// Casca do app: barra de abas embaixo — Início · Conversa · Mapa · Linha do tempo · Mais.
 //
 // Só é baixado a partir do lançamento (js/abas.js + js/lancamento.js): antes
 // disso o site fica exatamente como era. iniciar() monta a barra e liga tudo.
@@ -8,9 +8,15 @@
 // Início = o próprio site. As outras abas são iframes da mesma origem,
 // montados depois do load (ociosidade), escondidos por CSS: trocar de aba só
 // troca a classe — nada recarrega e cada aba guarda o seu estado.
-//   Conversa → /chat/?embed=1
-//   Livros   → /chat/livros/?embed=1
-//   Fotos    → /chat/?embed=1&view=fotos (só a galeria: lê a API, sem socket)
+//   Conversa       → /chat/?embed=1
+//   Mapa           → /chat/mapa/?embed=1
+//   Linha do tempo → /chat/linha/?embed=1
+//   Mais           → /chat/mais/?embed=1 (grade: Fotos, Livros, Jogos, Datas,
+//                    Sonhos, Cartas e o botão de som — o mudo do app mora lá)
+// Livros e Fotos não são mais abas: ?aba=livros|fotos|videos|jogos|datas|sonhos|cartas (ou {type:'nos:tab',
+// tab:'livros'}) abre o Mais já no atalho ({type:'nos:abrir', item} pro Mais).
+// Página que ainda não existe no servidor (404) vira um "chegando…" (srcdoc)
+// e é conferida de novo a cada vez que a aba aparece.
 //
 // postMessage (mesma origem):
 //   aba → site: {type:'nos:unread', count}   não lidas (badge da Conversa)
@@ -20,6 +26,7 @@
 //               {type:'nos:tab', tab}         pedir outra aba (ex.: livros → conversa)
 //   site → aba: {type:'nos:visible', visible} aba à vista ou não
 //               {type:'nos:pop', depth}       o voltar fechou camadas até depth
+//               {type:'nos:abrir', item}      (só o Mais) abrir um atalho
 //
 // Histórico: o site é o dono de TODAS as entradas (as abas não empilham nada
 // sozinhas). Numa aba X com N camadas abertas o histórico é
@@ -27,17 +34,21 @@
 // então o voltar fecha as camadas da aba e depois volta pro Início, sem sair do
 // site; trocar de aba desfaz as entradas da aba anterior (sem mexer na tela dela).
 
-import { mudo, setMudo, aoMudar, pausarTudo, retomar } from './som.js';
+import { pausarTudo, retomar } from './som.js';
 
 const ORIGIN = location.origin;
-// a galeria (Nossas fotos) fica no menu ⋮ da conversa, não é aba
-const TABS = ['inicio', 'conversa', 'livros'];
+const TABS = ['inicio', 'conversa', 'mapa', 'linha', 'mais'];
 const URLS = {
   conversa: 'chat/?embed=1',
-  livros: 'chat/livros/?embed=1',
-  fotos: 'chat/?embed=1&view=fotos',
+  mapa: 'chat/mapa/?embed=1',
+  linha: 'chat/linha/?embed=1',
+  mais: 'chat/mais/?embed=1',
 };
-const TITLES = { conversa: 'Nós 💛', livros: 'Livros', fotos: 'Nossas fotos' };
+// atalhos do Mais que também podem ser pedidos como "aba" (?aba=livros, nos:tab)
+const ITENS_MAIS = ['livros', 'fotos', 'jogos', 'datas', 'sonhos', 'cartas', 'videos'];
+// páginas feitas em paralelo: se ainda derem 404, a aba mostra "chegando…"
+const CONFERIR = new Set(['mapa', 'linha']);
+const TITLES = { conversa: 'Nós 💛', mapa: 'Nosso mapa', linha: 'Linha do tempo', mais: 'Mais' };
 const coarse = matchMedia('(pointer: coarse)').matches;
 const root = document.documentElement;
 
@@ -45,10 +56,22 @@ const root = document.documentElement;
 const ICONS = {
   inicio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.2 12 3.5l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-6.2H9.2v6.2H5A1.5 1.5 0 0 1 3.5 19z"/></svg>',
   conversa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5a8.4 8.4 0 1 1 15.6-4.4z"/></svg>',
-  livros: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5A1.8 1.8 0 0 1 6.3 3.2H19.5v14.6H6.3a1.8 1.8 0 0 0-1.8 1.8z"/><path d="M4.5 19.6a1.8 1.8 0 0 0 1.8 1.8h13.2v-3.6"/></svg>',
-  fotos: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="9" cy="9" r="1.7"/><path d="m20.5 15.5-4.8-4.8L5.5 20.5"/></svg>',
+  mapa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.2s-6.6-5.6-6.6-11a6.6 6.6 0 0 1 13.2 0c0 5.4-6.6 11-6.6 11z"/><circle cx="12" cy="10.1" r="2.4"/></svg>',
+  linha: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5v17"/><circle cx="6.5" cy="7" r="2.3"/><circle cx="6.5" cy="17" r="2.3"/><path d="M11 6h8.5M11 8.5h5.5M11 16h8.5M11 18.5h5.5"/></svg>',
+  mais: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>',
 };
-const LABELS = { inicio: 'Início', conversa: 'Conversa', livros: 'Livros', fotos: 'Fotos' };
+const LABELS = { inicio: 'Início', conversa: 'Conversa', mapa: 'Mapa', linha: 'Linha do tempo', mais: 'Mais' };
+
+// "chegando…" para uma aba cuja página ainda não existe
+const placeholder = (tab) => `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#1a0a2e;color:#fff;font-family:Quicksand,system-ui,sans-serif}
+body{display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 50% 35%,#2a1448,#1a0a2e 70%)}
+.b{font-size:64px;animation:f 2.6s ease-in-out infinite}h1{font:700 34px/1.1 Caveat,cursive;color:#ffd93d;margin:14px 0 6px}
+p{margin:0 28px;color:#e0d5f0;font-size:15px;line-height:1.5}.d span{display:inline-block;animation:p 1.2s infinite}.d span:nth-child(2){animation-delay:.2s}.d span:nth-child(3){animation-delay:.4s}
+@keyframes f{50%{transform:translateY(-10px) rotate(-4deg)}}@keyframes p{50%{opacity:.2}}</style></head>
+<body><div><div class="b">${tab === 'mapa' ? '🗺️' : '🕰️'}</div><h1>${tab === 'mapa' ? 'Nosso mapa' : 'Nossa linha do tempo'}</h1>
+<p>chegando<span class="d"><span>.</span><span>.</span><span>.</span></span> 💛<br>${tab === 'mapa' ? 'os lugares de vocês dois, com fotos e música' : 'cada momento de vocês, mês a mês'}</p></div></body></html>`;
+const existe = (url) => fetch(url, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok, () => true);
 
 let started = false;
 
@@ -64,24 +87,7 @@ bar.setAttribute('aria-label', 'Seções');
 bar.innerHTML = TABS.map((t, i) => `<a href="${t === 'inicio' ? './' : '?aba=' + t}" class="app-tab" data-tab="${t}" style="--i:${i}">` +
   `<span class="app-tab-ico">${ICONS[t]}${t === 'conversa' ? '<span class="app-tab-badge" hidden></span>' : ''}</span>` +
   `<span class="app-tab-label">${LABELS[t]}</span></a>`).join('');
-// botão de som: sempre na barra, deixa o app todo mudo (site e abas)
-const SOM_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
-const SOM_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>';
-const somBtn = document.createElement('button');
-somBtn.type = 'button';
-somBtn.className = 'app-tab app-som';
-somBtn.style.setProperty('--i', TABS.length);
-const pintaSom = () => {
-  const m = mudo();
-  somBtn.innerHTML = `<span class="app-tab-ico">${m ? SOM_OFF : SOM_ON}</span><span class="app-tab-label">${m ? 'Mudo' : 'Som'}</span>`;
-  somBtn.setAttribute('aria-pressed', String(m));
-  somBtn.setAttribute('aria-label', m ? 'Ligar o som do app' : 'Deixar o app sem som');
-  somBtn.classList.toggle('mudo', m);
-};
-pintaSom();
-somBtn.addEventListener('click', () => setMudo(!mudo()));
-aoMudar(pintaSom);
-bar.appendChild(somBtn);
+// o botão de som (mudo do app todo) mora no Mais: chat/mais/ usa js/som.js
 
 const layer = document.createElement('div');
 layer.id = 'app-frames';
@@ -92,7 +98,8 @@ bar.querySelectorAll('[data-tab]').forEach((a) => { links[a.dataset.tab] = a; })
 const badge = links.conversa.querySelector('.app-tab-badge');
 
 const frames = {}; // aba -> iframe
-const depth = { conversa: 0, livros: 0, fotos: 0 };
+const depth = { conversa: 0, mapa: 0, linha: 0, mais: 0 };
+let itemPendente = null; // atalho do Mais pedido antes do iframe carregar
 let cur = 'inicio';
 let pausadosNoInicio = [];
 let kbMsg = false; // teclado avisado pelo iframe
@@ -125,13 +132,25 @@ const setBadge = (n) => {
 
 // ===== iframes =====
 
+const urlOf = (tab) => new URL(URLS[tab], document.baseURI).href;
+// carrega a página de verdade, ou o "chegando…" se ela ainda não existe
+const carregar = (f, tab) => {
+  const url = urlOf(tab) + (tab === 'mais' && itemPendente ? '&ir=' + itemPendente : '');
+  if (tab === 'mais') itemPendente = null;
+  if (!CONFERIR.has(tab)) { f.src = url; return; }
+  f.dataset.conferindo = '1';
+  existe(url).then((ok) => {
+    delete f.dataset.conferindo;
+    if (ok) { f.removeAttribute('srcdoc'); delete f.dataset.chegando; f.src = url; } else if (!f.dataset.chegando) { f.dataset.chegando = '1'; f.srcdoc = placeholder(tab); }
+  });
+};
 const mount = (tab) => {
   if (frames[tab] || !URLS[tab]) return frames[tab];
   const f = document.createElement('iframe');
   f.title = TITLES[tab];
   f.dataset.tab = tab;
-  f.src = new URL(URLS[tab], document.baseURI).href;
-  if (tab !== 'livros') f.setAttribute('allow', 'camera; microphone; geolocation; clipboard-write; fullscreen; autoplay');
+  f.setAttribute('allow', 'camera; microphone; geolocation; clipboard-write; fullscreen; autoplay');
+  carregar(f, tab);
   f.addEventListener('load', () => {
     f.dataset.loaded = '1';
     // recarregou (login, erro): começa sem camadas
@@ -189,7 +208,11 @@ if (sundayWrap) new MutationObserver(updateBar).observe(sundayWrap, { attributes
 
 function show(tab) {
   if (!TABS.includes(tab)) tab = 'inicio';
-  if (tab !== 'inicio') mount(tab);
+  if (tab !== 'inicio') {
+    const f = mount(tab);
+    // era "chegando…": a página pode ter ficado pronta
+    if (f?.dataset.chegando && !f.dataset.conferindo) carregar(f, tab);
+  }
   const prev = cur;
   if (prev === tab) return;
   cur = tab;
@@ -278,15 +301,26 @@ addEventListener('popstate', () => {
 
 // ===== ação do usuário: ir para uma aba =====
 
-function go(tab) {
+function go(tab, item = null) {
+  if (ITENS_MAIS.includes(tab)) { item = tab; tab = 'mais'; }
   if (!TABS.includes(tab)) return;
-  if (tab === cur) {
+  if (tab === 'mais' && item) abrirNoMais(item);
+  else if (tab === cur) {
     // tocar de novo na aba aberta: volta para a raiz dela
     if (tab !== 'inicio' && depth[tab]) history.go(-depth[tab]);
     return;
   }
+  if (tab === cur) return;
   show(tab);
   syncHistory();
+}
+
+// abre um atalho do Mais (Livros, Fotos…): manda pro iframe, ou guarda para o src
+function abrirNoMais(item) {
+  const f = frames.mais;
+  if (f?.dataset.loaded) post('mais', { type: 'nos:abrir', item });
+  else if (f) f.addEventListener('load', () => post('mais', { type: 'nos:abrir', item }), { once: true });
+  else itemPendente = item;
 }
 
 bar.addEventListener('click', (e) => {
@@ -366,19 +400,38 @@ if (asked || params.has('chamada')) {
   const q = params.toString();
   history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
 }
-const startTab = TABS.includes(asked) ? asked : stateOf(history.state)?.tab || 'inicio';
+let startTab = TABS.includes(asked) ? asked : stateOf(history.state)?.tab || 'inicio';
+// o atalho também fica uns segundos na sessão: na 1ª visita o SW do site recarrega a
+// página logo depois de instalar, e aí o ?aba= já saiu da URL
+let item = ITENS_MAIS.includes(asked) ? asked : null;
+try {
+  if (item) sessionStorage.setItem('nos.abaItem', JSON.stringify({ item, t: Date.now() }));
+  else if (!asked) {
+    const s = JSON.parse(sessionStorage.getItem('nos.abaItem') || 'null');
+    if (s && Date.now() - s.t < 15000 && startTab === 'mais') item = s.item;
+  }
+} catch { /* sem storage */ }
+if (item) { itemPendente = item; startTab = 'mais'; }
 if (startTab !== 'inicio') show(startTab);
 syncHistory();
 
 // pré-carrega depois da primeira pintura, sem disputar com o site:
-// Conversa primeiro; Livros e Fotos na ociosidade seguinte
+// Conversa primeiro; Mapa, Linha e Mais um por vez nas ociosidades seguintes
 const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 300));
 const preload = () => {
+  const fila = ['mapa', 'linha', 'mais'];
+  const proximo = () => {
+    const t = fila.shift();
+    if (!t) return;
+    idle(() => {
+      const f = mount(t);
+      if (f.dataset.loaded) proximo(); else f.addEventListener('load', proximo, { once: true });
+    }, { timeout: 4000 });
+  };
   idle(() => {
     const c = mount('conversa');
-    const rest = () => idle(() => mount('livros'), { timeout: 3000 });
-    if (c.dataset.loaded) rest();
-    else c.addEventListener('load', rest, { once: true });
+    if (c.dataset.loaded) proximo();
+    else c.addEventListener('load', proximo, { once: true });
   }, { timeout: 2000 });
 };
 if (document.readyState === 'complete') preload();

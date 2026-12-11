@@ -49,6 +49,6 @@ const css = (href) => new Promise((resolve) => {
 
 quandoLiberar(async (aoVivo) => {
   // CSS antes da barra: nada de piscar sem estilo
-  const [, m] = await Promise.all([css('css/app-tabs.css?v=1'), import('./app-tabs.js?v=1')]);
+  const [, m] = await Promise.all([css('css/app-tabs.css?v=2'), import('./app-tabs.js?v=2')]);
   m.iniciar({ aoVivo });
 });

@@ -1,6 +1,6 @@
 /* =====================================================
    CASCA DO APP — barra de abas embaixo (js/app-tabs.js)
-   Início = o site · Conversa / Livros / Fotos = iframes
+   Início = o site · Conversa / Mapa / Linha do tempo / Mais = iframes
    Só carregado a partir do lançamento (js/lancamento.js).
    ===================================================== */
 
@@ -168,6 +168,7 @@ html.tabbar-intro #app { transition: height 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   .app-tabs-hello { animation-duration: 0.01s; animation-delay: 4s; }
 }
 
-/* botão de som (não é aba): rosa quando o app está mudo */
-.app-som { background: none; border: 0; padding: 0; cursor: pointer; }
-.app-som.mudo { color: var(--pink, #ff5e8a); }
+
+/* "Linha do tempo" é o rótulo mais comprido: ganha um pouco mais de largura */
+.app-tab[data-tab="linha"] { flex-grow: 1.4; max-width: 150px; }
+@media (max-width: 360px) { .app-tab { font-size: 10.5px; } .app-tab-ico { width: 50px; } }
