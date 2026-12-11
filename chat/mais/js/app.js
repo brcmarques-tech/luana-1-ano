@@ -23,6 +23,7 @@ const toParent = (msg) => { try { window.parent.postMessage(msg, location.origin
 const comMock = (u) => (MOCK ? u + '&mock=1' : u);
 
 const ITENS = {
+  // álbum solto saiu (pedido do Bruno): as fotos vivem só no mapa, na linha do tempo, nos jogos etc.
   fotos: { emoji: '🖼️', titulo: 'Nossas fotos', sub: 'o álbum de vocês', capa: '/assets/img/game-12.jpg', quadro: '/chat/fotos/?embed=1' },
   livros: { emoji: '📚', titulo: 'Livros', sub: 'a estante dos dois', capa: '/assets/img/timeline-07.jpg', quadro: '/chat/livros/?embed=1' },
   videos: { emoji: '🎬', titulo: 'Vídeos do app', sub: 'os vídeos que fizemos', capa: '/assets/img/timeline-04.jpg', quadro: '/chat/videos/?embed=1' },
@@ -35,7 +36,7 @@ const ITENS = {
   jogamos: { emoji: '🎮', titulo: 'Jogos que jogamos', sub: 'o diário dos nossos jogos', capa: '/assets/img/game-05.jpg', quadro: '/chat/jogamos/?embed=1' },
   adois: { emoji: '🕹️', titulo: 'Jogos a dois', sub: 'jogar juntos, cada um no seu celular', capa: '/assets/img/game-08.jpg', quadro: '/chat/adois/?embed=1' },
 };
-const ORDEM = ['fotos', 'lembrancas', 'jogamos', 'adois', 'livros', 'listas', 'datas', 'sonhos', 'cartas', 'videos', 'jogos'];
+const ORDEM = ['lembrancas', 'jogamos', 'adois', 'livros', 'listas', 'datas', 'sonhos', 'cartas', 'videos', 'jogos'];
 
 // ===== estado das camadas =====
 let tela = null; // atalho aberto
