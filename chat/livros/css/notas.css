@@ -73,7 +73,7 @@
 .nt-pg { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--nt-text-soft); }
 .nt-pg input {
   width: 64px; padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .15);
-  background: rgba(0, 0, 0, .2); color: var(--nt-text); font: 600 15px 'Quicksand', sans-serif; text-align: center;
+  background: rgba(0, 0, 0, .2); color: var(--nt-text); font: 600 16px 'Quicksand', sans-serif; text-align: center;
 }
 .nt-spoil { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--nt-text-soft); user-select: none; }
 .nt-spoil input { accent-color: var(--nt-pink); width: 17px; height: 17px; }
@@ -189,7 +189,7 @@
 .nt-cm-b small { display: block; font-size: 10.5px; color: var(--nt-muted); margin-top: 1px; }
 .nt-cm.pending { opacity: .6; }
 .nt-cm-form { display: flex; align-items: flex-end; gap: 6px; margin: 8px 0 2px; background: rgba(0, 0, 0, .22); border-radius: 18px; padding: 3px 4px 3px 12px; -webkit-user-select: text; user-select: text; }
-.nt-cm-form textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: transparent; color: var(--nt-text); font: 500 15px/1.35 'Quicksand', sans-serif; padding: 8px 0; max-height: 140px; }
+.nt-cm-form textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: transparent; color: var(--nt-text); font: 500 16px/1.35 'Quicksand', sans-serif; padding: 8px 0; max-height: 140px; }
 .nt-cm-form textarea::placeholder { color: var(--nt-muted); }
 .nt-send { width: 36px; height: 36px; border-radius: 50%; border: 0; flex: none; background: var(--nt-pink); color: #fff; font-size: 15px; }
 
