@@ -31,7 +31,7 @@ import { initFinal } from './screens/final.js';
 import { initPuzzle } from './screens/puzzle.js';
 import { initConstellationScreen } from './screens/constellation.js';
 import { showLockedScreen } from './screens/locked.js';
-import { holdUntilSunday } from './screens/sunday.js';
+// sunday.js (trava do domingo) aposentado: o vídeo foi para chat/videos/
 import { initSkyButton } from './constellation/sky-button.js';
 
 'use strict';
@@ -226,9 +226,10 @@ const watchProfilePanel = () => {
   }).observe(document.body, { childList: true });
 };
 
-// ===== fluxo principal: trava do domingo → sessão válida → init de tudo + gate =====
+// ===== fluxo principal: sessão válida → init de tudo + gate =====
+// (a trava do domingo acabou em 31/10; o vídeo agora vive só na biblioteca de vídeos)
 
-holdUntilSunday().then(initSession).then((access) => {
+initSession().then((access) => {
   if (!access.hasAccess) {
     showLockedScreen(access.nextUnlock);
     return;
