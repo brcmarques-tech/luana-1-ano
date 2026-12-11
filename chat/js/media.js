@@ -165,6 +165,8 @@ export function uploadXHR({ url, method = 'PUT', headers = {}, body, token, onPr
 // formato de gravação de áudio suportado
 export function pickAudioMime() {
   if (!window.MediaRecorder) return null;
-  const opts = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'];
+  // AAC em MP4 primeiro (quando o aparelho grava): toca no iPhone e no Android.
+  // O Safari 18.4+ também grava webm, e iPhone mais antigo não toca webm/opus.
+  const opts = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'];
   return opts.find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
 }
