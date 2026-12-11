@@ -31,8 +31,11 @@
 // Histórico: o site é o dono de TODAS as entradas (as abas não empilham nada
 // sozinhas). Numa aba X com N camadas abertas o histórico é
 //   [site] [X,0] [X,1] … [X,N]
-// então o voltar fecha as camadas da aba e depois volta pro Início, sem sair do
-// site; trocar de aba desfaz as entradas da aba anterior (sem mexer na tela dela).
+// e no Início é [site] [inicio,0] — uma "guarda" que segura o voltar do Android:
+// o voltar fecha as camadas da aba e depois volta pro Início, sem sair do site;
+// no Início ele volta uma tela do site (evento 'nos:voltar', que o js/nav.js
+// atende) e, na raiz, pede "toque de novo pra sair" (2º voltar em 2 s sai).
+// Trocar de aba desfaz as entradas da aba anterior (sem mexer na tela dela).
 
 import { pausarTudo, retomar } from './som.js';
 
@@ -98,7 +101,7 @@ bar.querySelectorAll('[data-tab]').forEach((a) => { links[a.dataset.tab] = a; })
 const badge = links.conversa.querySelector('.app-tab-badge');
 
 const frames = {}; // aba -> iframe
-const depth = { conversa: 0, mapa: 0, linha: 0, mais: 0 };
+const depth = { inicio: 0, conversa: 0, mapa: 0, linha: 0, mais: 0 };
 let itemPendente = null; // atalho do Mais pedido antes do iframe carregar
 let cur = 'inicio';
 let pausadosNoInicio = [];
@@ -216,6 +219,7 @@ function show(tab) {
   const prev = cur;
   if (prev === tab) return;
   cur = tab;
+  desarmarSaida();
   root.classList.toggle('tab-on', tab !== 'inicio');
   for (const t of TABS) {
     const on = t === tab;
@@ -240,13 +244,17 @@ function show(tab) {
 }
 
 // ===== histórico =====
-// desejado: [site] + (aba ≠ Início ? [aba,0]…[aba,depth] : nada)
+// desejado: [site] + (aba ≠ Início ? [aba,0]…[aba,depth] : [inicio,0])
+// (sem a guarda do Início só no "toque de novo pra sair": aí o próximo voltar sai)
 
 let syncing = false;
 let syncAgain = false;
 let traverseDone = null;
+let sairArmado = false;
+let sairT = null;
+let sairAviso = null;
 
-const stateOf = (s) => (s && TABS.includes(s.nosTab) && s.nosTab !== 'inicio' ? { tab: s.nosTab, d: s.d | 0 } : null);
+const stateOf = (s) => (s && TABS.includes(s.nosTab) ? { tab: s.nosTab, d: s.nosTab === 'inicio' ? 0 : s.d | 0 } : null);
 const traverse = (delta) => new Promise((resolve) => {
   const t = setTimeout(() => { traverseDone = null; resolve(); }, 700);
   traverseDone = () => { clearTimeout(t); traverseDone = null; resolve(); };
@@ -263,7 +271,7 @@ async function syncHistory() {
     for (let guard = 0; guard < 6; guard++) {
       syncAgain = false;
       const have = stateOf(history.state);
-      const want = cur === 'inicio' ? null : { tab: cur, d: depth[cur] };
+      const want = cur === 'inicio' && sairArmado ? null : { tab: cur, d: depth[cur] };
       if (!have && !want) break;
       if (!have) { push(want.tab, 0, want.d); break; }
       if (!want) { await traverse(-(have.d + 1)); continue; }
@@ -284,11 +292,50 @@ async function syncHistory() {
   }
 }
 
+function desarmarSaida() {
+  sairArmado = false;
+  clearTimeout(sairT);
+  sairAviso?.remove();
+  sairAviso = null;
+}
+
+// o voltar caiu na base com o Início na tela (a guarda saiu)
+function voltarNoInicio() {
+  // apresentação do 2.0 na tela: o voltar encerra ela (como o Esc)
+  if (root.classList.contains('ap-on')) {
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    syncHistory();
+    return;
+  }
+  // no meio do fluxo do site: volta uma tela (js/nav.js cancela o evento se voltou)
+  if (!dispatchEvent(new CustomEvent('nos:voltar', { cancelable: true }))) { syncHistory(); return; }
+  // raiz do Início: o próximo voltar em 2 s sai do app
+  sairArmado = true;
+  sairAviso = document.createElement('div');
+  sairAviso.className = 'app-tabs-sair';
+  sairAviso.setAttribute('role', 'status');
+  sairAviso.textContent = 'toque em voltar de novo pra sair 💛';
+  document.body.appendChild(sairAviso);
+  sairT = setTimeout(() => {
+    desarmarSaida();
+    syncHistory(); // ficou: põe a guarda de volta
+  }, 2000);
+}
+
 addEventListener('popstate', () => {
   if (traverseDone) { traverseDone(); return; } // fomos nós (troca de aba)
   // o voltar/avançar do navegador
   const st = stateOf(history.state);
-  if (!st) { show('inicio'); return; }
+  if (!st) {
+    if (cur === 'inicio') voltarNoInicio();
+    else { show('inicio'); syncHistory(); } // voltou de uma aba: guarda do Início de novo
+    return;
+  }
+  if (st.tab === 'inicio') { // avançar de volta para a guarda
+    desarmarSaida();
+    if (cur !== 'inicio') show('inicio');
+    return;
+  }
   if (st.tab !== cur) show(st.tab);
   if (st.d < depth[st.tab]) {
     depth[st.tab] = st.d;

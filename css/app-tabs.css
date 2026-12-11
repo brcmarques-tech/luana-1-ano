@@ -145,6 +145,25 @@ html.tabbar-intro #app { transition: height 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   pointer-events: none;
   animation: app-hello 4.2s 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
+/* voltar do Android na raiz do Início: "toque de novo pra sair" (2 s) */
+.app-tabs-sair {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-h, 58px) + 84px);
+  z-index: 10070;
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(26, 10, 46, 0.94);
+  border: 1px solid rgba(255, 217, 61, 0.45);
+  color: #fff;
+  font: 700 14px/1.2 'Quicksand', system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: app-sair 0.18s ease-out both;
+}
+@keyframes app-sair { from { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes app-bar-in {
   0% { transform: translateY(110%); opacity: 0; }
   60% { opacity: 1; }

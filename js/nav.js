@@ -120,4 +120,12 @@ export const goBack = () => {
 };
 
 export const canGoBack = () => _history.length > 0;
+
+// voltar do Android com o Início na tela (js/app-tabs.js dispara 'nos:voltar'):
+// no meio do fluxo volta uma tela, como o "← voltar"; na raiz deixa o app decidir
+addEventListener('nos:voltar', (e) => {
+  if (!currentScreen || !canGoBack()) return;
+  e.preventDefault();
+  goBack();
+});
 export const getCurrentScreen = () => currentScreen;
