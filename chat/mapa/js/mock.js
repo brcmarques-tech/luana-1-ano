@@ -58,9 +58,13 @@ async function request(path, { method = 'GET', body } = {}) {
   if (seg[1] === 'places') {
     if (seg.length === 2 && method === 'GET') return { places: db.places.map(resumo) };
     if (seg.length === 2 && method === 'POST') {
-      let p = db.places.find((x) => x.country === body.country && x.admin1 === body.admin1 && x.city === body.city);
+      if (!/^[A-Z]{2}$/.test(body?.country || '')) throw new ApiError(400, 'country precisa ser o código ISO de 2 letras');
+      const admin1 = body.admin1 || '';
+      const city = body.city || '';
+      let p = db.places.find((x) => x.country === body.country && x.admin1 === admin1 && x.city === city);
       if (!p) {
-        p = { id: uid(), ...body, title: null, text: null, music: null, coverPhotoId: null, photoIds: [], createdBy: ME, updatedAt: new Date().toISOString() };
+        const level = city ? 'cidade' : admin1 ? 'estado' : 'pais';
+        p = { id: uid(), ...body, admin1, admin1Name: body.admin1Name || admin1, city, level, title: null, text: null, music: null, coverPhotoId: null, photoIds: [], createdBy: ME, updatedAt: new Date().toISOString() };
         db.places.push(p);
       }
       return { place: completo(p) };
@@ -69,7 +73,11 @@ async function request(path, { method = 'GET', body } = {}) {
     if (seg.length === 3 && method === 'GET') return { place: completo(p) };
     if (seg.length === 3 && method === 'PUT') {
       for (const k of ['title', 'text', 'music', 'coverPhotoId']) if (k in body) p[k] = body[k];
-      if (Array.isArray(body.photoIds)) p.photoIds = body.photoIds.filter((id) => p.photoIds.includes(id));
+      if (Array.isArray(body.photoIds)) {
+        // como o servidor: photoIds só REORDENA (as que faltarem vão pro fim); photoIdsExact troca a lista
+        const nova = body.photoIds.filter((id) => p.photoIds.includes(id));
+        p.photoIds = body.photoIdsExact ? nova : [...nova, ...p.photoIds.filter((id) => !nova.includes(id))];
+      }
       tocar(p);
       return { place: completo(p) };
     }

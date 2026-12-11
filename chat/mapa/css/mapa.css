@@ -300,3 +300,23 @@ body[data-nivel="mundo"] .pino b { display: none; }
   .lugar, .folha, .capa img { transition: none; }
   .balao, .pino.pulsa .pino-in { animation: none; }
 }
+
+/* ===== páginas de país e estado ===== */
+.balao-botoes { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.balao-in .balao-botoes button { margin-top: 0; }
+.balao-in button.b-pagina { background: transparent; color: var(--yellow); border: 1.5px solid var(--yellow); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.balao-in button.b-pagina.tem { background: var(--yellow); color: var(--bg); }
+.trilha-linha { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.trilha-linha .trilha { margin: 0; }
+.barra .pill.pagina { padding: 5px 12px; font-size: 13px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1.5px solid var(--yellow); color: var(--yellow); background: rgba(26, 10, 46, .8); }
+.barra .pill.pagina.tem { background: var(--yellow); color: var(--bg); }
+/* capa no centro do país/estado: enfeite, o toque passa para o polígono */
+.mapa .pino.area, .mapa .pino.area * { pointer-events: none; }
+.pino.area .pino-in { border-color: var(--yellow); }
+body[data-nivel="estado"] .pino.area b { display: block; }
+.grupo { margin-bottom: 8px; }
+.g-pais { margin: 10px 4px 2px; font-family: 'Caveat', cursive; font-size: 24px; color: var(--yellow); }
+.g-estado { margin: 6px 4px 2px 14px; font-size: 13px; color: var(--text-soft); }
+.item.nv-estado { padding-left: 14px; }
+.item.nv-cidade { padding-left: 24px; }
+.item.nv-pais .item-capa, .item.nv-estado .item-capa { border-color: var(--yellow); }

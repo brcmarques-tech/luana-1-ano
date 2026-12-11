@@ -131,11 +131,15 @@ export function abrir(root, { info, resumo, empilhar, voltar, toast }) {
     tocando: null,
     offs: [],
   };
-  const lugarTxt = [info.admin1Name, info.countryName].filter(Boolean).join(' · ');
+  // página de cidade, de estado ou de país (mesma página)
+  const nivel = info.level || (info.city ? 'cidade' : info.admin1 ? 'estado' : 'pais');
+  const nome = nivel === 'cidade' ? info.city : nivel === 'estado' ? info.admin1Name || info.admin1 : info.countryName;
+  const lugarTxt = nivel === 'cidade' ? [info.admin1Name, info.countryName].filter(Boolean).join(' · ') : nivel === 'estado' ? info.countryName : 'nosso país 💛';
+  const trilha = nivel === 'cidade' ? [info.countryName, info.admin1Name] : nivel === 'estado' ? [info.countryName] : ['🌎 Mundo'];
   root.innerHTML = `
     <div class="lg-top">
       <button type="button" class="pill" data-a="voltar">← mapa</button>
-      <span class="lg-trilha">${esc([info.countryName, info.admin1Name].filter(Boolean).join(' › '))}</span>
+      <span class="lg-trilha">${esc(trilha.filter(Boolean).join(' › '))}</span>
       <button type="button" class="pill redondo" data-a="mudo" aria-label="som"></button>
     </div>
     <div class="lg-rolo">
@@ -143,12 +147,12 @@ export function abrir(root, { info, resumo, empilhar, voltar, toast }) {
         <img class="capa-a" alt=""><img class="capa-b" alt="">
         <div class="capa-vazia"><span>📷</span><b>Coloque as fotos de vocês aqui</b><small>toque para escolher</small></div>
         <div class="capa-sombra"></div>
-        <div class="capa-txt"><h1 class="lg-nome">${esc(info.city)}</h1><small>${esc(lugarTxt)}</small></div>
+        <div class="capa-txt"><h1 class="lg-nome">${esc(nome)}</h1><small>${esc(lugarTxt)}</small></div>
         <div class="capa-pontos"></div>
       </div>
       <div class="lg-corpo">
         <label class="campo"><span>título</span>
-          <input class="lg-titulo" maxlength="80" placeholder="${esc(info.city)} — dê um nome pra esse lugar" autocomplete="off"></label>
+          <input class="lg-titulo" maxlength="80" placeholder="${esc(nome)} — dê um nome pra esse lugar" autocomplete="off"></label>
         <section class="bloco">
           <div class="bloco-cab"><h2>Nossa música</h2><button type="button" class="tocar" data-a="tocar" hidden></button></div>
           <div class="musicas"></div>
@@ -177,6 +181,7 @@ export function abrir(root, { info, resumo, empilhar, voltar, toast }) {
         <button type="button" class="pill" data-a="v-capa">⭐ usar como capa</button>
       </div>
     </div>`;
+  root.dataset.nivel = nivel;
   root.hidden = false;
   root.scrollTop = 0;
   requestAnimationFrame(() => root.classList.add('aberto'));

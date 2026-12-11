@@ -134,6 +134,52 @@ export function dentro(lng, lat, geom) {
   return false;
 }
 
+const normLng = (x) => ((((x + 180) % 360) + 360) % 360) - 180;
+
+/**
+ * Centro de um país/estado: centroide (área) da MAIOR parte (ilhas não puxam o ponto pro mar).
+ * Se cair fora (forma de "C"), usa um ponto de dentro na linha do meio. → [lat, lng]
+ */
+export function centro(geom) {
+  const ps = poligonos(geom);
+  if (!ps.length) return null;
+  const areaAnel = (a) => { let s = 0; for (let i = 0, j = a.length - 1; i < a.length; j = i++) s += a[j][0] * a[i][1] - a[i][0] * a[j][1]; return s / 2; };
+  let maior = ps[0];
+  let am = 0;
+  for (const p of ps) { const a = Math.abs(areaAnel(p[0])); if (a > am) { am = a; maior = p; } }
+  const anel = maior[0];
+  let cx = 0;
+  let cy = 0;
+  let A2 = 0;
+  for (let i = 0, j = anel.length - 1; i < anel.length; j = i++) {
+    const f = anel[j][0] * anel[i][1] - anel[i][0] * anel[j][1];
+    cx += (anel[j][0] + anel[i][0]) * f;
+    cy += (anel[j][1] + anel[i][1]) * f;
+    A2 += f;
+  }
+  let x;
+  let y;
+  if (Math.abs(A2) < 1e-12) { const b = bboxCoords(anel); x = (b[0] + b[2]) / 2; y = (b[1] + b[3]) / 2; } else { x = cx / (3 * A2); y = cy / (3 * A2); }
+  if (!dentro(x, y, { type: 'Polygon', coordinates: maior })) {
+    // varre a linha horizontal do centro e pega o meio do trecho de dentro mais largo
+    const b = bboxCoords(anel);
+    const passos = 60;
+    let melhor = null;
+    let ini = null;
+    for (let k = 0; k <= passos; k++) {
+      const xx = b[0] + ((b[2] - b[0]) * k) / passos;
+      const d = dentro(xx, y, { type: 'Polygon', coordinates: maior });
+      if (d && ini == null) ini = xx;
+      if ((!d || k === passos) && ini != null) {
+        if (!melhor || xx - ini > melhor[1] - melhor[0]) melhor = [ini, xx];
+        ini = null;
+      }
+    }
+    if (melhor) x = (melhor[0] + melhor[1]) / 2; else { x = anel[0][0]; y = anel[0][1]; }
+  }
+  return [Math.round(y * 1e5) / 1e5, Math.round(normLng(x) * 1e5) / 1e5];
+}
+
 /** anel que cruza o antimeridiano (Rússia, Fiji…): deixa a longitude contínua (ex.: 181 em vez de -179) */
 function desenrolarAnel(anel) {
   let off = 0;

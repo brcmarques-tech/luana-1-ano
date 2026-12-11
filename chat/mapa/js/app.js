@@ -99,13 +99,14 @@ let balao = null;
 let vistaMundo = null;
 
 const COR = {
-  terra: '#2a1448', terraLugar: '#4a1f5e', borda: 'rgba(255,94,138,.45)', marcado: '#ff5e8a', amarelo: '#ffd93d',
+  terra: '#2a1448', terraLugar: '#4a1f5e', pagina: '#7a2a66', borda: 'rgba(255,94,138,.45)', marcado: '#ff5e8a', amarelo: '#ffd93d',
 };
 
 function estiloPais(f) {
   const rec = f.properties._rec;
-  const temLugar = rec && contarLugaresPais(rec.iso2) > 0;
-  const base = { renderer: R, weight: 0.6, color: COR.borda, fillColor: temLugar ? COR.terraLugar : COR.terra, fillOpacity: 1, opacity: 1 };
+  // país com página nossa = rosa suave; com lugares dentro = roxo mais quente
+  const fill = !rec ? COR.terra : A.acharPais(rec.iso2) ? COR.pagina : contarLugaresPais(rec.iso2) > 0 ? COR.terraLugar : COR.terra;
+  const base = { renderer: R, weight: 0.6, color: COR.borda, fillColor: fill, fillOpacity: 1, opacity: 1 };
   if (V.nivel !== 'mundo') {
     if (rec === V.pais) return { ...base, fillOpacity: 0.15, opacity: 0.2 };
     return { ...base, fillOpacity: 0.35, opacity: 0.25 };
@@ -119,15 +120,43 @@ function estiloEstado(f) {
     if (e === V.estado) return { ...base, fillColor: '#24103f', fillOpacity: 1, color: COR.amarelo, weight: 2 };
     return { ...base, fillOpacity: 0.55, opacity: 0.35 };
   }
-  if (contarLugaresEstado(e) > 0) base.fillColor = COR.terraLugar;
+  if (A.acharEstado(V.pais?.iso2, chaveEstado(e))) base.fillColor = COR.pagina;
+  else if (contarLugaresEstado(e) > 0) base.fillColor = COR.terraLugar;
   return base;
 }
 
-const contarLugaresPais = (iso2) => A.S.places.filter((p) => p.country === iso2).length;
+/** lugares dentro do país (estados e cidades; a página do próprio país não conta) */
+const contarLugaresPais = (iso2) => A.S.places.filter((p) => p.country === iso2 && A.nivelDe(p) !== 'pais').length;
+/** cidades nossas dentro do estado */
 function contarLugaresEstado(e) {
   if (!e) return 0;
-  return A.S.places.filter((p) => p.country === V.pais?.iso2 && ((e.adm1 && p.admin1 === e.adm1) || G.dentro(p.lng, p.lat, e.feature.geometry))).length;
+  return A.S.places.filter((p) => A.nivelDe(p) === 'cidade' && p.country === V.pais?.iso2 && ((e.adm1 && p.admin1 === e.adm1) || G.dentro(p.lng, p.lat, e.feature.geometry))).length;
 }
+/** código do estado que vai no admin1 (GeoNames; sem ele, o nome do geoBoundaries) */
+const chaveEstado = (e) => (e && !e.unico ? e.adm1 || e.nomeGb || e.nome : null);
+
+// ---------- páginas de país e de estado (mesma página do lugar)
+function infoPais(rec) {
+  const [lat, lng] = rec.centro ||= G.centro(rec.feature.geometry) || [0, 0];
+  return { level: 'pais', country: rec.iso2, countryName: rec.nome, admin1: '', admin1Name: '', city: '', lat, lng };
+}
+function infoEstado(e) {
+  const [lat, lng] = e.centro ||= G.centro(e.feature.geometry) || [0, 0];
+  return { level: 'estado', country: V.pais.iso2, countryName: V.pais.nome, admin1: chaveEstado(e), admin1Name: e.nome, city: '', lat, lng };
+}
+function abrirPaginaPais(rec) {
+  if (!rec?.iso2) { toast('Esse país não tem código, não dá pra marcar 😕'); return; }
+  tirarDestaque();
+  abrirLugar(infoPais(rec), A.acharPais(rec.iso2));
+}
+function abrirPaginaEstado(e) {
+  if (e.unico) { abrirPaginaPais(V.pais); return; }
+  tirarDestaque();
+  const info = infoEstado(e);
+  abrirLugar(info, A.acharEstado(info.country, info.admin1));
+}
+/** botão do balão: "💛 nosso Brasil" se já existe a página, senão "＋ marcar" */
+const botaoPagina = (existe, nome, fn) => ({ rotulo: existe ? '💛 nosso ' + nome : '＋ marcar', fn, existe: !!existe });
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 // ---------- toque / toque-duplo
@@ -159,17 +188,23 @@ function tirarDestaque() {
   balao?.close();
 }
 
-function abrirBalao(latlng, titulo, sub, dica, entrar) {
+function abrirBalao(latlng, titulo, sub, dica, entrar, pagina) {
   const el = document.createElement('div');
   el.className = 'balao-in';
   el.innerHTML = `<b>${esc(titulo)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${dica ? `<small>${esc(dica)}</small>` : ''}`;
-  if (entrar) {
+  const linha = document.createElement('div');
+  linha.className = 'balao-botoes';
+  const botao = (txt, cls, fn) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = 'entrar ›';
-    b.onclick = (ev) => { ev.stopPropagation(); entrar(); };
-    el.appendChild(b);
-  }
+    b.className = cls;
+    b.textContent = txt;
+    b.onclick = (ev) => { ev.stopPropagation(); fn(); };
+    linha.appendChild(b);
+  };
+  if (pagina) botao(pagina.rotulo, 'b-pagina' + (pagina.existe ? ' tem' : ''), pagina.fn);
+  if (entrar) botao('entrar ›', 'b-entrar', entrar);
+  if (linha.children.length) el.appendChild(linha);
   balao.setLatLng(latlng).setContent(el).openOn(map);
 }
 
@@ -179,6 +214,18 @@ function atualizarBarra() {
   if (V.pais && V.nivel !== 'mundo') partes.push(V.pais.nome);
   if (V.estado && V.nivel === 'cidade' && V.geo?.estados) partes.push(V.estado.nome);
   $('trilha').innerHTML = partes.map((p, i) => `<span${i === partes.length - 1 ? ' class="on"' : ''}>${esc(p)}</span>`).join('<i>›</i>');
+  // "📖 Brasil": abre a página do país (nível estado) ou do estado (nível cidade)
+  const bp = $('btn-pagina');
+  let alvo = null;
+  if (V.nivel === 'estado' && V.pais) alvo = { nome: V.pais.nome, tem: A.acharPais(V.pais.iso2), fn: () => abrirPaginaPais(V.pais) };
+  else if (V.nivel === 'cidade' && V.estado) {
+    alvo = V.estado.unico
+      ? { nome: V.pais.nome, tem: A.acharPais(V.pais.iso2), fn: () => abrirPaginaPais(V.pais) }
+      : { nome: V.estado.nome, tem: A.acharEstado(V.pais.iso2, chaveEstado(V.estado)), fn: () => abrirPaginaEstado(V.estado) };
+  }
+  bp.hidden = !alvo;
+  if (alvo) { bp.textContent = (alvo.tem ? '📖 ' : '＋ ') + alvo.nome; bp.classList.toggle('tem', !!alvo.tem); bp.onclick = alvo.fn; }
+  if (desenhadoNivel !== V.nivel) desenharLugares();
   const lugarAberto = document.body.classList.contains('com-lugar');
   $('voltar').textContent = !pilha.length ? (EMBED ? '← voltar' : '← chat') : '← voltar';
   $('voltar').classList.toggle('apagado', !pilha.length && EMBED);
@@ -225,7 +272,9 @@ function montarPaises() {
 function umToquePais(rec, e) {
   destacar(rec.layer, { fillColor: COR.marcado, fillOpacity: 0.55, color: COR.amarelo, weight: 1.4, opacity: 1 });
   const n = contarLugaresPais(rec.iso2);
-  abrirBalao(e.latlng, rec.nome, n ? plural(n, 'lugar nosso', 'lugares nossos') + ' 💛' : 'nenhum lugar nosso ainda', 'toque 2× para aproximar', () => doisToquesPais(rec));
+  const pg = A.acharPais(rec.iso2);
+  abrirBalao(e.latlng, rec.nome, n ? plural(n, 'lugar nosso', 'lugares nossos') + ' 💛' : 'nenhum lugar nosso ainda', 'toque 2× para aproximar', () => doisToquesPais(rec),
+    rec.iso2 ? botaoPagina(pg, rec.nome, () => abrirPaginaPais(rec)) : null);
 }
 
 async function doisToquesPais(rec) {
@@ -303,7 +352,9 @@ function voarMundo() {
 function umToqueEstado(e, ev) {
   destacar(e.layer, { fillColor: COR.marcado, fillOpacity: 0.5, color: COR.amarelo, weight: 1.6, opacity: 1 });
   const n = contarLugaresEstado(e);
-  abrirBalao(ev.latlng, e.nome, n ? plural(n, 'lugar nosso', 'lugares nossos') + ' 💛' : plural(e.cidades.length, 'cidade', 'cidades'), 'toque 2× para ver as cidades', () => doisToquesEstado(e));
+  const pg = A.acharEstado(V.pais.iso2, chaveEstado(e));
+  abrirBalao(ev.latlng, e.nome, n ? plural(n, 'lugar nosso', 'lugares nossos') + ' 💛' : plural(e.cidades.length, 'cidade', 'cidades'), 'toque 2× para ver as cidades', () => doisToquesEstado(e),
+    botaoPagina(pg, e.nome, () => abrirPaginaEstado(e)));
 }
 
 function doisToquesEstado(e) {
@@ -369,6 +420,7 @@ function rotular() {
   const caixas = [];
   // pinos dos lugares nossos reservam espaço
   for (const p of A.S.places) {
+    if (A.nivelDe(p) !== 'cidade') continue;
     const pt = map.latLngToContainerPoint([p.lat, p.lng]);
     caixas.push([pt.x - 26, pt.y - 26, pt.x + 26, pt.y + 34]);
   }
@@ -420,21 +472,44 @@ function abrirCidade(c) {
 }
 
 // ===================== pinos dos lugares nossos =====================
+let desenhadoNivel = null;
+const nomeLugar = (p) => p.title || p.city || p.admin1Name || p.countryName;
+/**
+ * Pinos por nível — quem está "por cima" de um polígono NÃO pega o toque (o toque é do país/estado):
+ * mundo: capa no centro dos países com página + pontinhos dos outros lugares;
+ * estado: capa no centro dos estados com página + pontinhos das cidades;
+ * cidade: pinos das cidades com capa (tocáveis).
+ */
 function desenharLugares() {
   if (!map) return;
   if (!camLugares) camLugares = L.layerGroup().addTo(map);
   camLugares.clearLayers();
+  desenhadoNivel = V.nivel;
+  const grande = { mundo: 'pais', estado: 'estado', cidade: 'cidade' }[V.nivel];
   for (const p of A.S.places) {
+    const nv = A.nivelDe(p);
+    if (nv !== grande) {
+      // ponto pequeno, sem toque (só cidades/estados "de baixo"; páginas de nível acima somem)
+      const ordem = { pais: 0, estado: 1, cidade: 2 };
+      if (ordem[nv] < ordem[grande]) continue;
+      L.circleMarker([p.lat, p.lng], { renderer: R, interactive: false, radius: 3.5, weight: 1.5, color: '#1a0a2e', fillColor: COR.marcado, fillOpacity: 1 }).addTo(camLugares);
+      continue;
+    }
     const capa = p.cover?.thumb || (p.cover ? A.photoUrl(p.cover) : '');
-    const html = `<div class="pino-in">${capa ? `<img src="${esc(capa)}" alt="">` : '<span class="pino-vazio">💛</span>'}<i>💛</i></div><b>${esc(p.title || p.city)}</b>`;
+    const toca = nv === 'cidade';
+    const html = `<div class="pino-in">${capa ? `<img src="${esc(capa)}" alt="">` : '<span class="pino-vazio">💛</span>'}<i>💛</i></div><b>${esc(nomeLugar(p))}</b>`;
     const m = L.marker([p.lat, p.lng], {
-      icon: L.divIcon({ className: 'pino', html, iconSize: [46, 46], iconAnchor: [23, 23] }),
+      icon: L.divIcon({ className: 'pino' + (toca ? '' : ' area'), html, iconSize: [46, 46], iconAnchor: [23, 23] }),
       zIndexOffset: 1000,
       keyboard: false,
+      interactive: toca,
     });
-    m.on('click', (ev) => { ev.originalEvent && (ev.originalEvent._nos = true); abrirLugarDoPino(p); });
+    if (toca) m.on('click', (ev) => { ev.originalEvent && (ev.originalEvent._nos = true); abrirLugarDoPino(p); });
     m.addTo(camLugares);
-    m.getElement()?.setAttribute('data-lugar', p.city);
+    const el = m.getElement();
+    el?.setAttribute('data-lugar', nomeLugar(p));
+    el?.setAttribute('data-id', p.id);
+    el?.setAttribute('data-nivel', nv);
   }
   camPaises?.setStyle(estiloPais);
   if (V.nivel === 'estado') camEstados?.setStyle(estiloEstado);
@@ -443,7 +518,7 @@ function desenharLugares() {
 
 function abrirLugarDoPino(p) {
   tirarDestaque();
-  abrirLugar({ country: p.country, countryName: p.countryName, admin1: p.admin1, admin1Name: p.admin1Name, city: p.city, lat: p.lat, lng: p.lng }, p);
+  abrirLugar({ level: A.nivelDe(p), country: p.country, countryName: p.countryName, admin1: p.admin1 || '', admin1Name: p.admin1Name || '', city: p.city || '', lat: p.lat, lng: p.lng }, p);
 }
 
 // ===================== página do LUGAR =====================
@@ -468,18 +543,43 @@ export async function abrirLugar(info, resumo) {
 }
 
 // ===================== lista "nossos lugares" =====================
+function itemLista(p, cls, nome, sub) {
+  const capa = p.cover?.thumb || (p.cover ? A.photoUrl(p.cover) : '');
+  return `<button type="button" class="item ${cls}" data-id="${esc(p.id)}">
+    <span class="item-capa">${capa ? `<img src="${esc(capa)}" alt="" loading="lazy">` : '💛'}</span>
+    <span class="item-txt"><b>${esc(nome)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+    <span class="item-n">${p.photoCount ? '📷 ' + p.photoCount : ''}</span></button>`;
+}
+
+/** lista agrupada: país › estado › cidade (o país/estado com página vira item; sem página, só título) */
 function abrirLista() {
   const folha = $('folha');
-  const lista = [...A.S.places].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-  $('folha-lista').innerHTML = lista.length
-    ? lista.map((p) => {
-      const capa = p.cover?.thumb || (p.cover ? A.photoUrl(p.cover) : '');
-      return `<button type="button" class="item" data-id="${esc(p.id)}">
-        <span class="item-capa">${capa ? `<img src="${esc(capa)}" alt="" loading="lazy">` : '💛'}</span>
-        <span class="item-txt"><b>${esc(p.title || p.city)}</b><small>${esc([p.title ? p.city : null, p.admin1Name, p.countryName].filter(Boolean).join(' · '))}</small></span>
-        <span class="item-n">${p.photoCount ? '📷 ' + p.photoCount : ''}</span></button>`;
-    }).join('')
-    : '<p class="vazio">Ainda nenhum lugar. Toque 2× num país, 2× num estado e escolha uma cidade 💛</p>';
+  const porPais = new Map();
+  for (const p of A.S.places) {
+    if (!porPais.has(p.country)) porPais.set(p.country, { nome: p.countryName || p.country, pagina: null, estados: new Map(), t: '' });
+    const g = porPais.get(p.country);
+    if ((p.updatedAt || '') > g.t) g.t = p.updatedAt || '';
+    const nv = A.nivelDe(p);
+    if (nv === 'pais') { g.pagina = p; continue; }
+    const k = p.admin1 || '';
+    if (!g.estados.has(k)) g.estados.set(k, { nome: p.admin1Name || '', pagina: null, cidades: [] });
+    const e = g.estados.get(k);
+    if (nv === 'estado') { e.pagina = p; e.nome = p.admin1Name || e.nome; } else e.cidades.push(p);
+  }
+  const ordNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+  const html = [...porPais.values()].sort((a, b) => b.t.localeCompare(a.t)).map((g) => {
+    let h = '<div class="grupo">';
+    h += g.pagina ? itemLista(g.pagina, 'nv-pais', g.pagina.title || g.nome, g.pagina.title ? g.nome : 'país') : `<h3 class="g-pais">${esc(g.nome)}</h3>`;
+    for (const e of [...g.estados.values()].sort(ordNome)) {
+      if (e.pagina) h += itemLista(e.pagina, 'nv-estado', e.pagina.title || e.nome, e.pagina.title ? e.nome : 'estado');
+      else if (e.nome) h += `<h4 class="g-estado">${esc(e.nome)}</h4>`;
+      for (const c of e.cidades.sort((a, b) => (a.title || a.city).localeCompare(b.title || b.city, 'pt-BR'))) {
+        h += itemLista(c, 'nv-cidade', c.title || c.city, c.title ? c.city : '');
+      }
+    }
+    return h + '</div>';
+  }).join('');
+  $('folha-lista').innerHTML = html || '<p class="vazio">Ainda nenhum lugar. Toque num país e em "＋ marcar", ou toque 2× num país, 2× num estado e escolha uma cidade 💛</p>';
   folha.hidden = false;
   requestAnimationFrame(() => folha.classList.add('aberta'));
   empilhar(() => { folha.classList.remove('aberta'); setTimeout(() => { folha.hidden = true; }, 200); });
@@ -490,18 +590,36 @@ $('folha-lista').addEventListener('click', (e) => {
   if (!b) return;
   const p = A.S.places.find((x) => x.id === b.dataset.id);
   if (!p) return;
-  // fecha a folha (e o país aberto, se o lugar é de outro país) e voa
-  const mesmoPais = V.pais && V.pais.iso2 === p.country;
-  voltarAte(mesmoPais ? pilha.length - 1 : 0, () => voarAte(p));
+  // fecha a folha (e o país aberto, se o lugar é de outro país ou se é a página de um país) e voa
+  const nv = A.nivelDe(p);
+  const mesmoPais = V.pais && V.pais.iso2 === p.country && nv !== 'pais';
+  // página de estado: a capa mora no nível estado — se estiver nas cidades, sobe um nível também
+  const subir = mesmoPais && nv === 'estado' && V.nivel === 'cidade' && V.geo?.estados ? 1 : 0;
+  voltarAte(mesmoPais ? pilha.length - 1 - subir : 0, () => voarAte(p));
 });
 
 /** voa até o lugar: entra no país e no estado dele e destaca o pino */
+function pulsar(p) {
+  const el = document.querySelector(`.pino[data-id="${CSS.escape(p.id)}"]`);
+  el?.classList.add('pulsa');
+  setTimeout(() => el?.classList.remove('pulsa'), 2400);
+}
+
 async function voarAte(p) {
   const rec = V.paises.find((x) => x.iso2 === p.country);
-  if (!rec) { map.flyTo([p.lat, p.lng], 9); return; }
+  const nv = A.nivelDe(p);
+  if (!rec) { map.flyTo([p.lat, p.lng], nv === 'cidade' ? 9 : 5); return; }
+  if (nv === 'pais') {
+    // a capa do país mora no mundo: voa até ele e pulsa
+    map.setMaxBounds(null);
+    map.flyToBounds(rec.caixa, { padding: [40, 40], duration: 0.9, maxZoom: 5 });
+    map.once('moveend', () => { map.setMaxBounds(vistaMundo.limites); pulsar(p); });
+    return;
+  }
   // volta ao mundo se estiver em outro lugar
   if (V.pais !== rec) await entrarPais(rec, false);
   const geo = V.geo;
+  if (nv === 'estado') { setTimeout(() => pulsar(p), 950); return; }
   if (geo?.estados) {
     const e = geo.estados.find((x) => G.dentro(p.lng, p.lat, x.feature.geometry)) || geo.estados.find((x) => x.adm1 === p.admin1);
     if (e && e !== V.estado) {
@@ -510,11 +628,7 @@ async function voarAte(p) {
   }
   setTimeout(() => {
     map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), 9), { duration: 0.8 });
-    map.once('moveend', () => {
-      const el = [...document.querySelectorAll('.pino')].find((x) => x.dataset.lugar === p.city);
-      el?.classList.add('pulsa');
-      setTimeout(() => el?.classList.remove('pulsa'), 2400);
-    });
+    map.once('moveend', () => pulsar(p));
   }, 950);
 }
 
@@ -590,7 +704,7 @@ async function boot() {
   $('folha').addEventListener('click', (e) => { if (e.target === $('folha')) voltar(); });
   atualizarBarra();
 
-  A.onPlaces(() => desenharLugares());
+  A.onPlaces(() => { desenharLugares(); atualizarBarra(); });
   const lugaresP = A.carregarLugares().catch((e) => { if (e.status !== 401) toast('Sem conexão — mostrando o que já estava salvo'); });
   try {
     await iniciarMapa();

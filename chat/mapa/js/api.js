@@ -67,8 +67,12 @@ export function musicUrl(m) {
   return null;
 }
 
-// ---------- lugares
-export const acharLugar = (cid) => S.places.find((p) => p.country === cid.country && (p.city || '').toLowerCase() === (cid.city || '').toLowerCase() && Math.abs(p.lat - cid.lat) < 0.05 && Math.abs(p.lng - cid.lng) < 0.05) || null;
+// ---------- lugares (nível país, estado ou cidade)
+/** 'pais' | 'estado' | 'cidade' — vem do servidor; lugares antigos: deduz pelos campos */
+export const nivelDe = (p) => p?.level || (p?.city ? 'cidade' : p?.admin1 ? 'estado' : 'pais');
+export const acharLugar = (cid) => S.places.find((p) => nivelDe(p) === 'cidade' && p.country === cid.country && (p.city || '').toLowerCase() === (cid.city || '').toLowerCase() && Math.abs(p.lat - cid.lat) < 0.05 && Math.abs(p.lng - cid.lng) < 0.05) || null;
+export const acharPais = (iso2) => S.places.find((p) => nivelDe(p) === 'pais' && p.country === iso2) || null;
+export const acharEstado = (iso2, admin1) => (admin1 ? S.places.find((p) => nivelDe(p) === 'estado' && p.country === iso2 && p.admin1 === admin1) : null) || null;
 
 function guardar() {
   store.set('mapa.lugares', { t: (S.token || '').slice(-10), places: S.places });
@@ -114,10 +118,13 @@ export function tirarResumo(id) {
 }
 
 export const pegarLugar = (id) => request(`/nos/places/${encodeURIComponent(id)}`).then((r) => r.place);
-export const criarLugar = (c) => request('/nos/places', {
-  method: 'POST',
-  body: { country: c.country, countryName: c.countryName, admin1: c.admin1, admin1Name: c.admin1Name, city: c.city, lat: c.lat, lng: c.lng },
-}).then((r) => r.place);
+export function criarLugar(c) {
+  // país: só country (+ nome e centro); estado: + admin1; cidade: + city
+  const body = { country: c.country, countryName: c.countryName, lat: c.lat, lng: c.lng };
+  if (c.admin1) { body.admin1 = c.admin1; body.admin1Name = c.admin1Name || c.admin1; }
+  if (c.city) body.city = c.city;
+  return request('/nos/places', { method: 'POST', body }).then((r) => r.place);
+}
 export const salvarLugar = (id, patch) => request(`/nos/places/${encodeURIComponent(id)}`, { method: 'PUT', body: patch }).then((r) => r.place);
 export const ligarFoto = (id, photoId) => request(`/nos/places/${encodeURIComponent(id)}/photos`, { method: 'POST', body: { photoId } }).then((r) => r.place);
 export const soltarFoto = (id, photoId) => request(`/nos/places/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`, { method: 'DELETE' }).then((r) => r.place);
