@@ -1531,8 +1531,17 @@ function sendLocation() {
 // quantas camadas tem abertas (nos:depth) e fecha quando ele manda (nos:pop).
 const layers = [];
 function pushLayer(name, close) {
+  if (EMBED) {
+    layers.push({ name, close });
+    toParent({ type: 'nos:depth', depth: layers.length });
+    return;
+  }
+  // a camada de cima fechou pelo próprio botão e ainda tem a entrada no histórico: reaproveita
+  const top = layers[layers.length - 1];
+  if (top?.dead) { layers[layers.length - 1] = { name, close }; history.replaceState({ layer: name }, ''); return; }
   layers.push({ name, close });
-  if (EMBED) toParent({ type: 'nos:depth', depth: layers.length });
+  // voltando o histórico agora (trimDead): empilha quando o popstate chegar
+  if (skipPops) pendingPushes.push(name);
   else history.pushState({ layer: name }, '');
 }
 function closeTop() {
@@ -1545,11 +1554,27 @@ function popLayersTo(n) {
   while (layers.length > Math.max(0, n)) layers.pop().close();
   maybeMarkRead();
 }
+// fora do iframe: camada que fechou pelo próprio botão fica "morta" na pilha (a entrada
+// do histórico continua lá) e sai num history.go depois — sem isso o history.back
+// assíncrono fechava a camada que abriu logo em seguida (o aviso do menu ⋮)
+let skipPops = 0;
+const pendingPushes = [];
+function trimDead() {
+  let n = 0;
+  while (layers.length && layers[layers.length - 1].dead) { layers.pop(); n++; }
+  if (n) { skipPops++; history.go(-n); }
+}
 if (!EMBED) {
   addEventListener('popstate', () => {
+    if (skipPops) {
+      skipPops--;
+      if (!skipPops) for (const n of pendingPushes.splice(0)) history.pushState({ layer: n }, '');
+      return;
+    }
     const l = layers.pop();
     l?.close();
     maybeMarkRead();
+    trimDead();
   });
 }
 // folhas (anexar, menu ⋮, toque longo) e avisos (modal) também são camadas:
@@ -1567,10 +1592,11 @@ function watchLayer(el, dismiss) {
       e.close = () => {};
       const i = layers.indexOf(e);
       if (i < 0) return;
+      if (!EMBED) { e.dead = true; setTimeout(trimDead, 400); return; }
       if (i === layers.length - 1) closeTop();
       else {
         layers.splice(i, 1);
-        if (EMBED) toParent({ type: 'nos:depth', depth: layers.length });
+        toParent({ type: 'nos:depth', depth: layers.length });
       }
     }
   }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
