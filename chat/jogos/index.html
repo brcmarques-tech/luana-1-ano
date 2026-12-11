@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#1a0a2e" />
+  <title>Jogos · Nós 💛</title>
+  <!-- os jogos são os módulos do próprio site (js/screens/*.js), que usam caminhos
+       relativos à raiz (assets/img/...): a base é a raiz do site -->
+  <base href="/" />
+  <!-- troca só o que é do fluxo do Início (navegação, música, final, conquistas) por
+       versões dos jogos avulsos; os jogos em si são os mesmos arquivos do site -->
+  <script type="importmap">
+  {
+    "imports": {
+      "/js/nav.js": "/chat/jogos/js/nav-jogos.js",
+      "/js/music.js": "/chat/jogos/js/sem-musica.js",
+      "/js/achievements.js": "/chat/jogos/js/conquistas.js",
+      "/js/screens/final.js": "/chat/jogos/js/sem-final.js"
+    }
+  }
+  </script>
+  <script>
+    if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.documentElement.classList.add('embed');
+    else try { if (!localStorage.getItem('luana_2_0') && !/[?&]mock=1/.test(location.search)) document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nada */ }
+  </script>
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=7" />
+  <link rel="stylesheet" href="chat/jogos/css/jogos.css" />
+</head>
+<body class="na-lista">
+  <section id="lista" class="lista-jogos" aria-label="Jogos">
+    <header class="lj-topo"><h1>Jogos 🎮</h1><p>pra jogar quando der vontade</p></header>
+    <div id="cartoes" class="lj-cartoes"></div>
+  </section>
+
+  <header id="jogo-topo" class="jogo-topo" hidden>
+    <button type="button" id="voltar-jogos" class="jogo-voltar">← jogos</button>
+    <span id="jogo-nome" class="jogo-nome"></span>
+  </header>
+
+  <main id="app" hidden>
+    <!-- mesma marcação das telas do index.html do site -->
+    <section id="screen-game" class="screen">
+      <header class="game-header">
+        <h2 class="game-title">encontre os pares</h2>
+        <p class="game-sub">acerta os 6 pares 💛</p>
+        <div class="game-stats">
+          <span class="game-stat">pares: <strong id="game-pairs">0/6</strong></span>
+          <span class="game-stat">jogadas: <strong id="game-moves">0</strong></span>
+        </div>
+      </header>
+      <div class="game-board" id="game-board"></div>
+      <button id="btn-game-restart" class="btn btn-restart" type="button">↻ reiniciar</button>
+      <button id="btn-game-skip" class="btn-skip" type="button" hidden>pular jogo →</button>
+      <div class="game-win" id="game-win" hidden>
+        <div class="win-content">
+          <div class="win-emoji">💛</div>
+          <h3 class="win-title">você acertou tudo!</h3>
+          <p class="win-text" id="game-win-text">claro que você acertaria</p>
+          <button id="btn-game-again" class="btn btn-yes" type="button">↻ jogar de novo</button>
+          <button id="btn-to-final" class="btn btn-jogos-sair" type="button">voltar aos jogos</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-puzzle" class="screen">
+      <div class="puzzle-stage" id="puzzle-stage"></div>
+    </section>
+
+    <section id="screen-constellation" class="screen">
+      <canvas id="cn-canvas" class="cn-canvas"></canvas>
+      <button id="btn-cn-back" class="cn-back" type="button" aria-label="voltar aos jogos">
+        <span class="cn-back-arrow">←</span>
+        <span class="cn-back-label">jogos</span>
+      </button>
+      <div id="cn-panel" class="cn-panel"></div>
+    </section>
+    <div class="confetti-layer" id="confetti-layer"></div>
+  </main>
+
+  <script type="module" src="js/som.js"></script>
+  <script type="module" src="chat/jogos/js/app.js"></script>
+</body>
+</html>
