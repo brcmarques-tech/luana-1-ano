@@ -236,7 +236,8 @@ initSession().then((access) => {
   }
 
   initNav();
-  initHUD();
+  // perfil "Lv.2" do canto saiu no 2.0 (pedido do Bruno); sem HUD, updateHUDForScreen não faz nada
+  // initHUD();
   initLoveLetter();
 
   initGate({
