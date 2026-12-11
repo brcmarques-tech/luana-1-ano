@@ -463,4 +463,7 @@ root.classList.add('has-tabbar');
 // medição: quando a barra ficou viva
 window.__tabsReady = Math.round(performance.now());
 window.__appTabs = { go, get cur() { return cur; }, depth };
+
+// apresentação do 2.0, uma vez por aparelho (js/apresenta-2-0.js decide quando)
+import('./apresenta-2-0.js?v=1').then((m) => m.apresentar({ go, pedida: asked, viaVirada: params.get('site') === '1' })).catch(() => {});
 }
