@@ -888,7 +888,8 @@ body.screen-loading .hud {
 #screen-game {
   flex-direction: column;
   justify-content: flex-start;
-  padding: 24px 20px 20px;
+  /* embaixo: espaço pro "← voltar" e o ⌨️ flutuantes (cobriam o "pular jogo") */
+  padding: 24px 20px 76px;
   align-items: stretch;
   gap: 16px;
 }
@@ -1050,6 +1051,7 @@ body.screen-loading .hud {
   cursor: pointer;
   letter-spacing: 0.05em;
   padding: 6px 12px;
+  min-height: 44px; /* alvo de dedo */
   transition: color 0.2s;
 }
 .btn-skip:hover { color: rgba(255, 255, 255, 0.7); }
