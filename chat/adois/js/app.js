@@ -340,22 +340,30 @@ function pintarConvite() {
         <p>${esc(j.titulo)}<br><small>${aqui ? `${artigo(outro) === 'a' ? 'ela' : 'ele'} está na sala ✓ — é só aceitar` : 'mandei um aviso no celular 📲'}</small></p>
         <div class="pontinhos"><span></span><span></span><span></span></div>
         <button type="button" class="btn" id="cancelar-convite">cancelar</button></div>`;
-      $('cancelar-convite').onclick = async () => {
-        S.esperando = null;
-        pintarConvite();
-        await emitir('adois:cancelar');
-      };
+      $('cancelar-convite').onclick = cancelarEspera;
     }
     box.hidden = false;
+    informar();
     return;
   }
   box.hidden = true;
   box.dataset.k = '';
+  informar();
+}
+
+// "chamando…" é uma camada: o voltar do Android cancela o convite (antes fechava os Jogos inteiros
+// e o convite ficava valendo, com o aviso já no celular do outro)
+const esperandoAberto = () => !!S.esperando && S.vista !== 'jogo';
+async function cancelarEspera() {
+  if (!S.esperando) return;
+  S.esperando = null;
+  pintarConvite();
+  await emitir('adois:cancelar');
 }
 
 // ===== jogo aberto =====
 let profAvisada = 0;
-const prof = () => (S.vista === 'jogo' ? 1 : 0) + (fecharFolha ? 1 : 0);
+const prof = () => (S.vista === 'jogo' ? 1 : 0) + (fecharFolha ? 1 : 0) + (esperandoAberto() ? 1 : 0);
 function informar(d = prof()) {
   if (EMBED) { if (d !== profAvisada) { profAvisada = d; toParent({ type: 'nos:depth', depth: d }); } return; }
   d = S.vista === 'jogo' ? 1 : 0; // aberto direto, só o jogo entra no histórico (a folha fecha no ✕)
@@ -441,6 +449,7 @@ async function boot() {
       if (e.origin !== location.origin || e.source !== window.parent) return;
       if (e.data?.type !== 'nos:pop') return;
       const d = e.data.depth | 0;
+      if (esperandoAberto() && d < prof()) { profAvisada = d; cancelarEspera(); }
       if (fecharFolha && d < prof()) { const f = fecharFolha; fecharFolha = null; f(); }
       if (d === 0) fecharJogo({ doHistorico: true });
       profAvisada = prof();
