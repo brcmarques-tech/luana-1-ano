@@ -30,7 +30,7 @@
     (function () {
       // antes do lançamento (js/lancamento.js) quem abre /chat/ direto volta pro site: nada de abrir conexão
       try {
-        var ok = /[?&]embed=1/.test(location.search) || localStorage.getItem('luana_2_0') || /^(ja|em:)/.test(sessionStorage.getItem('lancamento_teste') || '');
+        var ok = /[?&]embed=1/.test(location.search) || localStorage.getItem('luana_2_0') || localStorage.getItem('nos.previa') || /^(ja|em:)/.test(sessionStorage.getItem('lancamento_teste') || '');
         if (!ok) return;
       } catch (e) { return; }
       var local = ['localhost', '127.0.0.1'].indexOf(location.hostname) >= 0;

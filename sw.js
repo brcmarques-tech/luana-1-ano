@@ -11,7 +11,7 @@
 //    de reserva (abre sem rede), e mídia cacheada responde Range (206), que é
 //    como <video>/<audio> pedem os bytes.
 
-const VERSION = 'v15';
+const VERSION = 'v16';
 const STATIC_CACHE = `luana-static-${VERSION}`;
 const RUNTIME_CACHE = `luana-runtime-${VERSION}`;
 // fora do versionamento: o que a virada baixou não pode sumir numa atualização do SW

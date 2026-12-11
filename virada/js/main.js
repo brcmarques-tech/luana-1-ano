@@ -13,7 +13,7 @@
 // "ver a nossa virada" (ou já o vídeo/"Feliz 2027", se viu os fogos).
 
 import { HORA_HISTORIA, HORA_VIRADA, HORA_CARTA, MUSICAS, PLAYLIST_ESPERA, MUSICA_VIRADA, VIDEO_VIRADA, NOSSA_VIRADA } from './dados.js';
-import { iniciarRelogio, ressincronizar, agora, agoraCarta, partes, pad, modoTeste, ehLocal } from './relogio.js';
+import { iniciarRelogio, ressincronizar, agora, agoraCarta, partes, pad, modoTeste, ehLocal, previa } from './relogio.js';
 import * as audio from './audio.js';
 import { mudo } from '../../js/som.js';
 import { registrarSW, guardarTudo } from './guardar.js';
@@ -508,7 +508,8 @@ function montarBotaoApp() {
   a.className = 'btn btn-grande';
   // teste com relógio falso (só localhost): o site também precisa achar que já é 2027
   const relogioFalso = ehLocal && (modoTeste || params.get('agora'));
-  a.href = relogioFalso ? '../?site=1&aba=conversa&lancamento=ja' : '../?site=1&aba=conversa';
+  // prévia do Bruno: o app abre pela prévia, com a apresentação de novo (mesmo se já viu)
+  a.href = relogioFalso ? '../?site=1&aba=conversa&lancamento=ja' : previa ? '../?site=1&aba=conversa&apresenta=1' : '../?site=1&aba=conversa';
   a.textContent = 'abrir o nosso app 💛';
   a.style.textDecoration = 'none';
   a.addEventListener('click', () => { document.getElementById('dp-nossa-video')?.pause(); });
@@ -548,7 +549,10 @@ async function buscarCarta() {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 25e3);
     try {
-      const r = await fetch(`${API_CARTA}/virada/carta`, { cache: 'no-store', signal: ctl.signal });
+      // prévia do Bruno: o token dele abre a carta antes da hora (o servidor confere)
+      let tok = null;
+      if (previa) { try { tok = JSON.parse(localStorage.getItem('nos.token') || 'null'); } catch { /* nada */ } }
+      const r = await fetch(`${API_CARTA}/virada/carta`, { cache: 'no-store', signal: ctl.signal, ...(tok ? { headers: { Authorization: `Bearer ${tok}` } } : {}) });
       const j = await r.json().catch(() => null);
       if (r.status === 403) return { ainda: true, faltaMs: j?.faltaMs };
       if (r.ok && j?.texto) {

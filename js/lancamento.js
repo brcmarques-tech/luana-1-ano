@@ -13,6 +13,11 @@
 //
 // Atalhos de teste SÓ em localhost (guardados no sessionStorage, então valem
 // também dentro dos iframes): ?lancamento=ja · ?lancamento=espera · ?lancamento=em5s
+//
+// PRÉVIA do Bruno (js/previa.js): aparelho marcado em prévia com token do Bruno
+// CONFIRMADO PELO SERVIDOR (GET /chat/me) também libera — sem marcar o aparelho
+// como liberado (sair da prévia volta tudo ao trancado). Sem a marca nada muda:
+// o previa.js nem é baixado. ?previa abre a entrada (código do Bruno).
 
 export const LANCAMENTO_2_0 = new Date('2027-01-01T00:00:00-03:00').getTime();
 
@@ -21,6 +26,28 @@ const KEY_TESTE = 'lancamento_teste';
 const KEY_VISTO = 'luana_2_0'; // já liberou neste aparelho (pela hora do servidor)
 const KEY_OFFSET = 'nos_hora_offset'; // última diferença servidor − celular (só para MOSTRAR)
 const KEY_OFFSET_VIRADA = 'virada2027_offset'; // a mesma, no formato do virada/js/relogio.js
+
+// ===== prévia do Bruno =====
+const PREVIA_MARCADA = (() => { try { return !!localStorage.getItem('nos.previa'); } catch { return false; } })();
+let previaMod = null;
+const carregarPrevia = () => (previaMod ||= import('./previa.js'));
+if (window.top === window && new URLSearchParams(location.search).has('previa')) {
+  carregarPrevia().then((m) => m.abrirEntrada()).catch(() => {});
+}
+// contagem de 1 dia da prévia (?contagem=1dia): o site fica como o dela, trancado
+const contagemTeste = () => {
+  const p = new URLSearchParams(location.search).get('contagem');
+  if (p === '1dia' || p === 'normal') return p === '1dia';
+  try { return sessionStorage.getItem('contagem_teste') === '1dia'; } catch { return false; }
+};
+/** true se o servidor confirma a prévia do Bruno neste aparelho (sem marca: false, sem rede). */
+async function previa(prazo) {
+  if (!PREVIA_MARCADA) return false;
+  try {
+    const ok = await (await carregarPrevia()).confirmar({ prazo }); // também põe o selo "prévia"
+    return ok && !contagemTeste();
+  } catch { return false; }
+}
 
 const teste = (() => {
   if (!LOCAL) return null;
@@ -136,6 +163,7 @@ async function falta() {
   if (teste === 'espera') return Infinity;
   if (teste?.startsWith('em:')) return Number(teste.slice(3)) - Date.now();
   if (jaVisto()) return 0;
+  if (await previa(25000)) return 0; // prévia do Bruno (não marca o aparelho)
   const t = await agoraServidor().catch(() => null);
   if (t == null) return null;
   const ms = LANCAMENTO_2_0 - t;
@@ -194,6 +222,26 @@ export async function quandoLiberar(cb) {
   };
   document.addEventListener('visibilitychange', aoVoltar);
   window.addEventListener('online', aoVoltar);
+  // prévia do Bruno: libera assim que o servidor confirmar (API dormindo: tenta
+  // de novo a cada 15 s, por uns 3 min), sem marcar o aparelho
+  if (!teste && PREVIA_MARCADA && !jaVisto()) {
+    const tentarPrevia = async (n) => {
+      const ok = await previa(10000);
+      if (feito) return;
+      if (ok) {
+        feito = true;
+        clearTimeout(t);
+        document.removeEventListener('visibilitychange', aoVoltar);
+        window.removeEventListener('online', aoVoltar);
+        cb(false);
+        return;
+      }
+      let ainda = false;
+      try { ainda = !!localStorage.getItem('nos.previa'); } catch { /* nada */ }
+      if (ainda && !contagemTeste() && n < 12) setTimeout(() => tentarPrevia(n + 1), 15000);
+    };
+    tentarPrevia(0);
+  }
   if (!teste && !jaVisto() && !base) await sincronizar();
   checar();
 }

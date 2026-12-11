@@ -4,7 +4,7 @@
 // - push: notificação só se não houver janela do chat visível (mensagem); chamada sempre toca
 //   (o servidor só manda o push de chamada quando nenhuma aba do outro está visível)
 
-const VERSION = 'nos-chat-v10';
+const VERSION = 'nos-chat-v11';
 const SCOPE = new URL(self.registration.scope);
 const SCOPE_PATH = SCOPE.pathname; // ex.: /chat/
 const INDEX = new URL('./', SCOPE).href;
@@ -79,7 +79,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(swr(event, req, navKey(url) || undefined));
     return;
   }
-  if (url.pathname.startsWith(SCOPE_PATH) || url.pathname.startsWith('/assets/') || url.pathname === '/js/lancamento.js' || url.pathname === '/js/som.js') {
+  if (url.pathname.startsWith(SCOPE_PATH) || url.pathname.startsWith('/assets/') || url.pathname === '/js/lancamento.js' || url.pathname === '/js/previa.js' || url.pathname === '/js/som.js') {
     event.respondWith(swr(event, req));
   }
 });
