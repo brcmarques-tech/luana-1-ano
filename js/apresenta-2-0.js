@@ -86,12 +86,35 @@ const somDe = (arq, vol) => {
     const a = new Audio(new URL('../assets/apresenta/' + arq, import.meta.url).href);
     a.preload = 'auto';
     a.volume = vol;
+    a.nosVol = vol;
     return a;
   } catch { return null; }
+};
+// iPhone: o volume de <audio> é só leitura (fica 1) — o 0,35 da subida viraria 1.
+// Lá o ganho vai pelo Web Audio, ligado só se o contexto já rodar (destravado num
+// toque); se não rodar, toca direto (alto, mas nunca mudo).
+const VOL_FIXO = (() => {
+  try { const a = new Audio(); a.volume = 0.5; return a.volume !== 0.5; } catch { return false; }
+})();
+let ac = null;
+if (VOL_FIXO) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const destravar = () => { try { ac ||= new AC(); ac.resume().catch(() => {}); } catch { /* sem Web Audio */ } };
+  if (AC) ['pointerdown', 'touchend'].forEach((ev) => addEventListener(ev, destravar, { once: true, capture: true, passive: true }));
+}
+const ganho = (a) => {
+  if (!VOL_FIXO || a.nosGanho || ac?.state !== 'running' || !(a.nosVol < 1)) return;
+  try {
+    const g = ac.createGain();
+    g.gain.value = a.nosVol;
+    ac.createMediaElementSource(a).connect(g).connect(ac.destination);
+    a.nosGanho = true;
+  } catch { /* fica no volume cheio */ }
 };
 // só toca se o áudio já está liberado (ela tocou no botão) e o app não está no mudo
 const tocar = (a) => {
   if (!a || mudo()) return;
+  ganho(a);
   try { a.currentTime = 0; a.play().catch(() => {}); } catch { /* nada */ }
 };
 const coracao = (c, x, y, s) => {
