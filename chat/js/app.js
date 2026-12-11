@@ -676,6 +676,7 @@ function rebuildDecor() {
     row.classList.toggle('first', newDay || prev.author !== m.author);
     prev = m;
   }
+  markStuckSeps();
 }
 
 function createRow(m) {
@@ -925,6 +926,21 @@ function onScroll() {
   if (S.atBottom !== was) updateToBottom();
   if (S.atBottom) { maybeMarkRead(); trimOld(); }
   if (sc.scrollTop < 500) loadOlder();
+  markStuckSeps();
+}
+
+// separadores de dia grudados no topo: só o do dia à vista aparece (os de
+// dias anteriores ficavam empilhados por baixo, aparecendo pelas bordas)
+let sepRaf = 0;
+function markStuckSeps() {
+  if (sepRaf) return;
+  sepRaf = requestAnimationFrame(() => {
+    sepRaf = 0;
+    const seps = [...list().querySelectorAll('.day-sep')];
+    const r = seps.map((e) => e.getBoundingClientRect());
+    // um separador coberto pelo do dia seguinte (os dois grudados no topo) some
+    seps.forEach((e, i) => e.classList.toggle('under', i < seps.length - 1 && r[i].bottom > r[i + 1].top + 1));
+  });
 }
 
 function unreadCount() {
