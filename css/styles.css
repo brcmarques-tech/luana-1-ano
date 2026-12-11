@@ -5879,3 +5879,6 @@ body:has(#screen-sunday.active) .mobile-keyboard { display: none; }
   text-align: center;
 }
 
+
+/* 2.0: cartas e constelação flutuantes saíram da tela (já estão no Mais) */
+#btn-deck, #btn-sky { display: none !important; }
