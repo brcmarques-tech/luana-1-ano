@@ -77,7 +77,7 @@
         const f = document.createElement('iframe');
         f.src = SECOES[sec];
         f.title = sec;
-        f.allow = 'fullscreen; autoplay; vibrate';
+        f.allow = 'fullscreen; autoplay'; // "vibrate" não existe na Permissions Policy (aviso no console)
         palco.append(f);
         quadros[sec] = f;
       }
