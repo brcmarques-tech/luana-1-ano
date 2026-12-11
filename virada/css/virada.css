@@ -1,4 +1,8 @@
 /* VIRADA 2026 → 2027 — mobile-first. Só transform/opacity nas animações. */
+/* números finos e elegantes do relógio/contagem: Outfit tem algarismos TABULARES
+   de verdade (Quicksand não tem — o relógio "pulava" de largura a cada segundo) */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@200;300&display=swap');
+
 :root {
   --bg: #1a0a2e;
   --bg-soft: #2a1448;
@@ -6,20 +10,23 @@
   --pink-dark: #e0436e;
   --yellow: #ffd93d;
   --gold: #ffc45c;
+  --champanhe: #ffe7b0;
   --text: #ffffff;
-  --text-soft: #e0d5f0;
+  --text-soft: #e6dcf3;
   --vidro: rgba(42, 20, 72, 0.55);
   --borda: rgba(255, 255, 255, 0.14);
   --font-display: 'Caveat', cursive;
   --font-body: 'Quicksand', system-ui, -apple-system, sans-serif;
+  --font-num: 'Outfit', 'Quicksand', system-ui, sans-serif;
   --topo: env(safe-area-inset-top, 0px);
   --baixo: env(safe-area-inset-bottom, 0px);
+  --suave: cubic-bezier(.2, .8, .2, 1);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
-  background: radial-gradient(ellipse 120% 80% at 50% 0%, var(--bg-soft) 0%, var(--bg) 62%, #0d0518 100%);
+  background: linear-gradient(180deg, #120626 0%, #23103f 46%, #3a1a4a 78%, #4a2040 87%, #0b0516 100%);
   color: var(--text);
   font-family: var(--font-body);
   font-size: 16px;
@@ -30,14 +37,40 @@ body {
   touch-action: manipulation;
 }
 
+/* aurora: duas camadas desfocadas que só deslizam (transform) — some no show */
+body::before, body::after {
+  content: ''; position: fixed; z-index: 0; pointer-events: none;
+  left: -30%; right: -30%; top: -10%; height: 70%;
+  filter: blur(38px); opacity: 0.5; will-change: transform;
+  transition: opacity 2s ease;
+}
+body::before {
+  background:
+    radial-gradient(40% 30% at 30% 40%, rgba(90, 230, 190, 0.32), transparent 70%),
+    radial-gradient(35% 26% at 62% 30%, rgba(140, 120, 255, 0.34), transparent 70%);
+  animation: aurora-a 46s ease-in-out infinite alternate;
+}
+body::after {
+  background:
+    radial-gradient(38% 24% at 70% 52%, rgba(255, 110, 170, 0.26), transparent 70%),
+    radial-gradient(30% 22% at 22% 22%, rgba(120, 200, 255, 0.22), transparent 70%);
+  animation: aurora-b 61s ease-in-out infinite alternate;
+  opacity: 0.42;
+}
+@keyframes aurora-a { from { transform: translate3d(-6%, 0, 0) skewX(-6deg) scaleY(0.9); } to { transform: translate3d(7%, 4%, 0) skewX(8deg) scaleY(1.1); } }
+@keyframes aurora-b { from { transform: translate3d(6%, 3%, 0) skewX(5deg); } to { transform: translate3d(-8%, -2%, 0) skewX(-7deg) scaleY(1.15); } }
+body.show::before, body.show::after { opacity: 0; }
+body:has(#tela-historia.ativa)::before, body:has(#tela-historia.ativa)::after { opacity: 0; animation-play-state: paused; }
+
 #ceu-fixo, #ceu-vivo, #fogos {
   position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 }
 #ceu-fixo { z-index: 0; }
 #ceu-vivo { z-index: 0; transition: opacity 0.6s; }
+/* luz rosada da cidade no horizonte (o cenário é desenhado no canvas) */
 .horizonte {
-  position: fixed; left: 0; right: 0; bottom: 0; height: 38vh; z-index: 0; pointer-events: none;
-  background: radial-gradient(ellipse 90% 100% at 50% 100%, rgba(255, 94, 138, 0.22), rgba(255, 94, 138, 0) 70%);
+  position: fixed; left: 0; right: 0; bottom: 10%; height: 22vh; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse 80% 100% at 70% 100%, rgba(255, 120, 140, 0.14), rgba(255, 120, 140, 0) 70%);
 }
 #fogos { z-index: 1; pointer-events: none; }
 body.show #fogos { z-index: 3; }
@@ -52,28 +85,29 @@ body.show #fogos { pointer-events: auto; }
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: calc(24px + var(--topo)) 20px calc(24px + var(--baixo));
   opacity: 0; visibility: hidden; pointer-events: none;
-  transition: opacity 0.8s ease, visibility 0s linear 0.8s;
+  transition: opacity 0.9s ease, visibility 0s linear 0.9s;
 }
-.tela.ativa { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.8s ease, visibility 0s; }
+.tela.ativa { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.9s ease, visibility 0s; }
 body.show #telas { pointer-events: none; }
 
 .btn {
   font: 700 16px var(--font-body);
   color: #fff;
-  background: linear-gradient(135deg, var(--pink), var(--pink-dark));
+  background: linear-gradient(135deg, #ff7a9c, var(--pink) 45%, var(--pink-dark));
   border: 0; border-radius: 999px;
   padding: 12px 22px;
-  box-shadow: 0 8px 24px rgba(224, 67, 110, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 10px 28px rgba(224, 67, 110, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.3);
   cursor: pointer;
-  transition: transform 0.15s;
+  transition: transform 0.15s, box-shadow 0.3s;
 }
 .btn:active { transform: scale(0.96); }
+.btn:focus-visible { outline: 2px solid var(--champanhe); outline-offset: 3px; }
 .btn-grande { font-size: 18px; padding: 15px 30px; }
 .btn-peq { font-size: 14px; padding: 9px 16px; }
 
 /* ---------------------------------------------------------------- portão */
-.portao-caixa { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.portao-sup { font-family: var(--font-display); font-size: 30px; color: var(--pink); }
+.portao-caixa { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: -6vh; }
+.portao-sup { font-family: var(--font-display); font-size: 30px; color: #ff8fae; }
 .portao-titulo {
   font-family: var(--font-display); font-weight: 700; font-size: clamp(64px, 20vw, 110px); line-height: 0.95;
   background: linear-gradient(180deg, #fff 10%, var(--yellow) 60%, var(--gold));
@@ -81,19 +115,19 @@ body.show #telas { pointer-events: none; }
   filter: drop-shadow(0 0 22px rgba(255, 217, 61, 0.35));
 }
 .portao-sub { color: var(--text-soft); font-weight: 600; letter-spacing: 0.04em; margin-bottom: 18px; }
-.portao-dica { font-size: 13px; color: var(--text-soft); opacity: 0.75; margin-top: 6px; }
+.portao-dica { font-size: 13px; color: var(--text-soft); opacity: 0.8; margin-top: 6px; }
 #portao-entrar { animation: respira 2.4s ease-in-out infinite; }
 @keyframes respira { 50% { transform: scale(1.05); box-shadow: 0 10px 34px rgba(255, 94, 138, 0.6); } }
 
 /* ---------------------------------------------------------------- antes */
-.antes-caixa { text-align: center; width: 100%; max-width: 420px; }
+.antes-caixa { text-align: center; width: 100%; max-width: 420px; margin-top: -10vh; }
 .antes-sup { font-family: var(--font-display); font-size: clamp(30px, 9vw, 40px); line-height: 1.1; margin-bottom: 22px; }
 .contador { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .cx {
   background: var(--vidro); border: 1px solid var(--borda); border-radius: 18px; padding: 14px 4px 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
-.cx b { display: block; font: 700 clamp(30px, 10vw, 44px)/1 var(--font-body); font-variant-numeric: tabular-nums; color: var(--yellow); text-shadow: 0 0 18px rgba(255, 217, 61, 0.45); }
+.cx b { display: block; font: 300 clamp(30px, 10vw, 44px)/1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--champanhe); text-shadow: 0 0 18px rgba(255, 200, 90, 0.45); }
 .cx span { font-size: 12px; color: var(--text-soft); letter-spacing: 0.06em; }
 .antes-txt { margin-top: 26px; color: var(--text-soft); font-size: 15px; }
 .antes-txt b { color: #fff; }
@@ -102,14 +136,15 @@ body.show #telas { pointer-events: none; }
   position: absolute; left: 16px; right: 16px; bottom: calc(18px + var(--baixo));
   max-width: 420px; margin: 0 auto;
   display: flex; align-items: center; gap: 12px;
-  background: rgba(26, 10, 46, 0.7); border: 1px solid var(--borda); border-radius: 20px; padding: 10px 12px;
+  background: rgba(26, 10, 46, 0.72); border: 1px solid var(--borda); border-radius: 20px; padding: 10px 12px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
 .player-disco { font-size: 28px; }
 .player.tocando .player-disco { animation: gira 4s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
 .player-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.player-rot { font-size: 11px; color: var(--pink); letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; }
+.player-rot { font-size: 11px; color: #ff8fae; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; }
 .player-titulo { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player-btn {
   width: 44px; height: 44px; border-radius: 50%; border: 0; flex: none;
@@ -194,14 +229,38 @@ body.show #telas { pointer-events: none; }
 .cap.final .cap-texto { z-index: 5; }
 #tela-historia.pausado * { animation-play-state: paused !important; }
 
-/* ---------------------------------------------------------------- espera */
-.espera-caixa { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.espera-sup { font-family: var(--font-display); font-size: 36px; color: var(--pink); }
-.espera-relogio {
-  font: 700 clamp(84px, 28vw, 140px)/1 var(--font-body); font-variant-numeric: tabular-nums;
-  color: var(--yellow); text-shadow: 0 0 34px rgba(255, 217, 61, 0.5);
+/* ---------------------------------------------------------------- espera (23h → contagem) */
+.espera-caixa { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: -12vh; }
+.espera-sup {
+  font-family: var(--font-display); font-size: clamp(34px, 10vw, 44px); color: #ffa3bd; line-height: 1;
+  text-shadow: 0 0 22px rgba(255, 94, 138, 0.35);
+  animation: flutua 7s ease-in-out infinite;
 }
-.espera-txt { color: var(--text-soft); max-width: 300px; margin-bottom: 10px; }
+@keyframes flutua { 50% { transform: translate3d(0, -4px, 0); } }
+.espera-relogio {
+  position: relative;
+  font: 200 clamp(86px, 27vw, 150px)/1 var(--font-num);
+  font-variant-numeric: tabular-nums lining-nums; font-feature-settings: 'tnum' 1, 'lnum' 1;
+  letter-spacing: -0.02em;
+  color: var(--champanhe);
+  text-shadow: 0 0 28px rgba(255, 200, 90, 0.42), 0 0 80px rgba(255, 120, 150, 0.22);
+  padding: 4px 6px;
+}
+/* brilho que respira bem devagar atrás do relógio (opacity: barato) */
+.espera-relogio::before {
+  content: ''; position: absolute; inset: -30% -12%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 190, 110, 0.22), rgba(255, 120, 160, 0.08) 60%, transparent);
+  animation: halo 6s ease-in-out infinite;
+}
+@keyframes halo { 50% { opacity: 0.45; transform: scale(0.94); } }
+.espera-txt { color: var(--text-soft); max-width: 300px; margin-bottom: 10px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+#es-rever {
+  background: rgba(255, 255, 255, 0.08); color: #fff; font-weight: 600;
+  border: 1px solid rgba(255, 231, 176, 0.38);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+#es-pronto { color: var(--text-soft); }
 
 /* ---------------------------------------------------------------- contagem final */
 #contagem {
