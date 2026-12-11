@@ -19,6 +19,8 @@ export function toast(msg, ms = 2800) {
 // app.js liga isto em ligarCamadas().
 let camadaHook = { abrir: () => () => {}, };
 export function ligarCamadas(h) { camadaHook = h; }
+/** abre uma camada qualquer (ex.: modo edição das capas). Devolve tirar(). */
+export const camada = (sumir) => camadaHook.abrir(sumir);
 
 /**
  * Folha que sobe de baixo. conteudo = string HTML ou nó.

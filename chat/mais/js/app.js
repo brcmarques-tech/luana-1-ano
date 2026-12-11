@@ -2,7 +2,7 @@
 //
 // Atalhos "nativos" (telas desta página): ⏳ Nossas datas · 🌠 Lista de sonhos · 💌 Cartas.
 // Atalhos em quadro (iframe dentro do Mais, guardado vivo depois de aberto):
-//   🖼️ Fotos → /chat/fotos/?embed=1 · 📚 Livros → /chat/livros/?embed=1 · 🎮 Jogos → /chat/jogos/?embed=1
+//   🖼️ Fotos → /chat/fotos/?embed=1 · 📚 Livros → /chat/livros/?embed=1 · 🎮 Jogos → /chat/jogar/?embed=1 (3 abas)
 //   🎬 Vídeos do app → /chat/videos/?embed=1
 // E o 🔊/🔇 Som: o mudo do app inteiro (js/som.js, vale para o site e todas as abas).
 //
@@ -17,6 +17,7 @@ import { S, MOCK, params, iniciar, carregarMe, api, cache } from './api.js';
 import { $, esc, toast, ligarCamadas, hojeISO, diaN, plural } from './ui.js';
 import { mudo, setMudo, aoMudar } from '../../../js/som.js';
 import { liberado } from '../../../js/lancamento.js';
+import { estiloCapa, revalidarCapas, ligarTempoReal } from './capas.js';
 
 const EMBED = params.get('embed') === '1' && window.parent !== window;
 const toParent = (msg) => { try { window.parent.postMessage(msg, location.origin); } catch { /* nada */ } };
@@ -27,16 +28,18 @@ const ITENS = {
   fotos: { emoji: '🖼️', titulo: 'Nossas fotos', sub: 'o álbum de vocês', capa: '/assets/img/game-12.jpg', quadro: '/chat/fotos/?embed=1' },
   livros: { emoji: '📚', titulo: 'Livros', sub: 'a estante dos dois', capa: '/assets/img/timeline-07.jpg', quadro: '/chat/livros/?embed=1' },
   videos: { emoji: '🎬', titulo: 'Vídeos do app', sub: 'os vídeos que fizemos', capa: '/assets/img/timeline-04.jpg', quadro: '/chat/videos/?embed=1' },
-  jogos: { emoji: '🧩', titulo: 'Joguinhos do site', sub: 'memória, quebra-cabeça e estrelas', capa: '/assets/img/puzzle.jpg', quadro: '/chat/jogos/?embed=1' },
+  // os 3 de jogos (jogamos, adois, jogos) viraram um só: /chat/jogar/ com 3 abas internas
+  jogar: { emoji: '🎮', titulo: 'Jogos', sub: 'os que jogamos, a dois e os joguinhos', capa: '/assets/img/game-08.jpg', quadro: '/chat/jogar/?embed=1' },
   datas: { emoji: '⏳', titulo: 'Nossas datas', sub: 'contadores e marcos', capa: '/assets/img/timeline-01.jpg', mod: () => import('./datas.js') },
   sonhos: { emoji: '🌠', titulo: 'Lista de sonhos', sub: 'o que vamos viver juntos', capa: '/assets/img/timeline-10.jpg', mod: () => import('./sonhos.js') },
   cartas: { emoji: '💌', titulo: 'Cartas “abra quando…”', sub: 'surpresas guardadas', capa: '/assets/img/começo-3.jpg', mod: () => import('./cartas.js') },
   lembrancas: { emoji: '🕰️', titulo: 'Lembranças', sub: 'neste dia e cápsulas do tempo', capa: '/assets/img/timeline-02.jpg', quadro: '/chat/lembrancas/?embed=1' },
   listas: { emoji: '📝', titulo: 'Nossas listas', sub: 'filmes, lugares, presentes e mais', capa: '/assets/img/timeline-05.jpg', quadro: '/chat/listas/?embed=1' },
-  jogamos: { emoji: '🎮', titulo: 'Jogos que jogamos', sub: 'o diário dos nossos jogos', capa: '/assets/img/game-05.jpg', quadro: '/chat/jogamos/?embed=1' },
-  adois: { emoji: '🕹️', titulo: 'Jogos a dois', sub: 'jogar juntos, cada um no seu celular', capa: '/assets/img/game-08.jpg', quadro: '/chat/adois/?embed=1' },
 };
-const ORDEM = ['lembrancas', 'jogamos', 'adois', 'livros', 'listas', 'datas', 'sonhos', 'cartas', 'videos', 'jogos'];
+const ORDEM = ['lembrancas', 'jogar', 'livros', 'listas', 'datas', 'sonhos', 'cartas', 'videos'];
+// nomes antigos (links do site, ?aba=, ?ir=) abrem o atalho novo
+const APELIDO = { jogamos: 'jogar', adois: 'jogar', jogos: 'jogar' };
+const itemDe = (k) => (ITENS[k] ? k : ITENS[APELIDO[k]] ? APELIDO[k] : null);
 
 // ===== estado das camadas =====
 let tela = null; // atalho aberto
@@ -138,7 +141,7 @@ function quadro(item) {
 async function abrir(item) {
   const it = ITENS[item];
   if (!it || tela === item) return;
-  if (tela) popTo(0);
+  if (tela || pilha.length) popTo(0); // sai também do modo edição das capas
   tela = item;
   document.body.dataset.tela = item;
   $('top-title').textContent = it.titulo;
@@ -213,16 +216,20 @@ function montarGrade() {
     <div id="uso-slot" class="uso-slot" hidden></div>
     <div class="atalhos">${ORDEM.map((k, i) => {
       const it = ITENS[k];
-      return `<a class="atalho" href="?ir=${k}" data-item="${k}" style="--i:${i};--capa:url('${it.capa}')">
+      return `<a class="atalho" href="?ir=${k}" data-item="${k}" style="--i:${i};${estiloCapa(k, it.capa)}">
         <span class="atalho-emoji" aria-hidden="true">${it.emoji}</span>
         <span class="atalho-txt"><strong>${esc(it.titulo)}</strong><small data-sub="${k}">${esc(it.sub)}</small></span>
-        <span class="atalho-badge" data-badge="${k}" hidden></span></a>`;
+        <span class="atalho-badge" data-badge="${k}" hidden></span><span class="capa-selo" aria-hidden="true">📷 trocar</span></a>`;
     }).join('')}</div>
+    ${logado && !MOCK ? '<button type="button" class="capas-editar" id="capas-editar">✏️ trocar as fotos do menu</button>' : ''}
     <button type="button" class="som" id="som"></button>`;
   $('grade').addEventListener('click', (e) => {
+    if (e.target.closest('#capas-editar')) { import('./capas-editar.js').then((m) => m.alternar()); return; }
     const a = e.target.closest('[data-item]');
     if (!a) return;
     e.preventDefault();
+    // modo edição: o toque troca a capa em vez de abrir o atalho
+    if (document.body.classList.contains('editando-capas')) { import('./capas-editar.js').then((m) => m.tocar(a.dataset.item, ITENS[a.dataset.item])); return; }
     abrir(a.dataset.item);
   });
   const pintaSom = () => {
@@ -279,9 +286,10 @@ function ligarEmbed() {
         const antes = visivel;
         visivel = !!d.visible;
         contarVisivel();
-        if (visivel && !antes) inst?.atualizar?.();
+        if (visivel && !antes) { inst?.atualizar?.(); if (!tela) revalidarCapas(); }
       } else if (d.type === 'nos:pop') popTo(d.depth);
-      else if (d.type === 'nos:abrir' && ITENS[d.item]) {
+      else if (d.type === 'nos:abrir' && itemDe(d.item)) {
+        d.item = itemDe(d.item);
         if (tela === d.item) { if (ehQuadro() && filho) { popTo(1); informar(); } return; }
         if (tela) popTo(0);
         abrir(d.item);
@@ -332,7 +340,7 @@ addEventListener('keydown', (e) => {
   else if (tela) voltarPara(0);
   else if (EMBED) toParent({ type: 'nos:home' });
 });
-document.addEventListener('visibilitychange', () => { contarVisivel(); if (!document.hidden) inst?.atualizar?.(); });
+document.addEventListener('visibilitychange', () => { contarVisivel(); if (!document.hidden) { inst?.atualizar?.(); revalidarCapas(); } });
 
 // ===== boot =====
 async function boot() {
@@ -347,8 +355,8 @@ async function boot() {
   });
   montarGrade();
   pintarSubs();
-  const ir = params.get('ir');
-  if (ir && ITENS[ir]) {
+  const ir = itemDe(params.get('ir'));
+  if (ir) {
     params.delete('ir');
     const q = params.toString();
     history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
@@ -359,7 +367,8 @@ async function boot() {
   ligarUso();
   meP = carregarMe().then(ligarUso).catch(() => {});
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 250));
-  idle(() => { previa(); import('./datas.js'); import('./sonhos.js'); import('./cartas.js'); });
+  revalidarCapas();
+  idle(() => { previa(); ligarTempoReal(); import('./datas.js'); import('./sonhos.js'); import('./cartas.js'); });
 }
 
 history.scrollRestoration = 'manual';
