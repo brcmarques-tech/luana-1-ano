@@ -32,7 +32,9 @@ export const MUSICA_VIRADA = { id: 'beijo', inicio: 0 };
 // ---- "Nossa história de 2026" (stories) -------------------------------------
 // data:    o que aparece grande (Caveat)
 // texto:   a frase. VAZIO = capítulo escondido.
-// fotos:   1 ou 2 fotos (a 2ª entra no meio do capítulo, com corte suave)
+// fotos:   1 ou 2 fotos (a 2ª entra no meio do capítulo, com corte suave);
+//          3 ou mais = o capítulo passa por todas, ~3 s cada (Ken Burns em cada uma)
+//          e a duração cresce sozinha para caber (ver SEG_POR_FOTO em historia.js)
 // fundo:   versão mini (desfocada) para o fundo
 // musica:  id de MUSICAS (troca com crossfade quando muda)
 // segundos: duração do capítulo
@@ -56,7 +58,7 @@ export const CAPITULOS = [
   {
     data: 'FEV 2026',
     texto: 'primeiro carnaval juntos 🎉',
-    fotos: ['fotos/fev26.webp', 'fotos/fev26-rua.webp'],
+    fotos: ['fotos/fev26.webp', 'fotos/fev26-rua.webp', 'fotos/fev26-2.webp', 'fotos/fev26-3.webp'],
     fundo: 'fotos/fev26-mini.webp',
     musica: 'kimi',
     segundos: 8,
@@ -64,7 +66,7 @@ export const CAPITULOS = [
   {
     data: 'MAR 2026',
     texto: 'é o nosso início né 💛',
-    fotos: ['fotos/mar26.webp'],
+    fotos: ['fotos/mar26.webp', 'fotos/mar26-2.webp', 'fotos/mar26-3.webp', 'fotos/mar26-4.webp'],
     fundo: 'fotos/mar26-mini.webp',
     musica: 'cetait',
     segundos: 7,
@@ -72,7 +74,7 @@ export const CAPITULOS = [
   {
     data: 'ABR 2026',
     texto: 'te ensinei a andar a cavalo 🐴',
-    fotos: ['fotos/abr26.webp'],
+    fotos: ['fotos/abr26.webp', 'fotos/abr26-2.webp', 'fotos/abr26-3.webp', 'fotos/abr26-4.webp', 'fotos/abr26-5.webp'],
     fundo: 'fotos/abr26-mini.webp',
     musica: 'cetait',
     segundos: 7,
@@ -80,7 +82,7 @@ export const CAPITULOS = [
   {
     data: 'MAI 2026',
     texto: 'obrigado por atravessar esse mês difícil comigo 💛',
-    fotos: ['fotos/mai26.webp'],
+    fotos: ['fotos/mai26.webp', 'fotos/mai26-2.webp', 'fotos/mai26-3.webp', 'fotos/mai26-4.webp'],
     fundo: 'fotos/mai26-mini.webp',
     musica: 'cetait',
     segundos: 8,

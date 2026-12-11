@@ -160,6 +160,16 @@ body.show #telas { pointer-events: none; }
 .kb-c .cap-foto img { --kb0: scale(1.08) translate3d(3%, 0, 0); --kb1: scale(1.2) translate3d(-3%, 1%, 0); }
 .kb-d .cap-foto img { --kb0: scale(1.18) translate3d(0, 3%, 0); --kb1: scale(1.06) translate3d(0, -2%, 0); }
 @keyframes kb { from { transform: var(--kb0); } to { transform: var(--kb1); } }
+/* capítulo "série" (3+ fotos): cada foto entra por cima da anterior a cada --slot,
+   com Ken Burns próprio (direção em kbf-*); pausar continua valendo (play-state) */
+.cap.serie .cap-foto.seq { animation: serie-entra 0.8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--slot) * var(--i)); }
+.cap.serie .cap-foto.seq:first-child { animation: foto-entra 1s cubic-bezier(.2, .8, .2, 1) both; }
+.cap.serie .cap-foto.seq img { animation: kb calc(var(--slot) + 1s) linear both; animation-delay: calc(var(--slot) * var(--i)); }
+.cap .cap-foto.kbf-a img { --kb0: scale(1.05) translate3d(0, 0, 0); --kb1: scale(1.18) translate3d(-3%, -2%, 0); }
+.cap .cap-foto.kbf-b img { --kb0: scale(1.18) translate3d(3%, 2%, 0); --kb1: scale(1.05) translate3d(0, 0, 0); }
+.cap .cap-foto.kbf-c img { --kb0: scale(1.08) translate3d(3%, 0, 0); --kb1: scale(1.18) translate3d(-3%, 1%, 0); }
+.cap .cap-foto.kbf-d img { --kb0: scale(1.16) translate3d(0, 3%, 0); --kb1: scale(1.06) translate3d(0, -2%, 0); }
+@keyframes serie-entra { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 .cap-veu { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13, 5, 24, 0) 45%, rgba(13, 5, 24, 0.85) 72%, rgba(13, 5, 24, 0.97)); pointer-events: none; }
 .cap-texto { position: absolute; left: 22px; right: 22px; bottom: calc(30px + var(--baixo)); z-index: 2; animation: texto-sobe var(--dur) linear forwards; }
 @keyframes texto-sobe { from { transform: translate3d(0, 10px, 0); } to { transform: translate3d(0, -6px, 0); } }
@@ -299,7 +309,7 @@ dialog#carta::backdrop { background: rgba(8, 3, 16, 0.75); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pal, .cap-data, .cap-foto:not(.segunda), .cap-linhas li { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+  .pal, .cap-data, .cap-foto:not(.segunda):not(.seq), .cap-linhas li { animation-duration: 0.01s !important; animation-delay: 0s !important; }
   .cap-foto img, .cap-fundo, .cap-texto { animation: none !important; }
   .ct-num.pulso { animation: ct-calmo 1s ease both; }
   .ct-onda.vai, #contagem.tremendo .ct-palco, #portao-entrar, .player.tocando .player-disco { animation: none !important; }

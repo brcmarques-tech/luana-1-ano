@@ -7,7 +7,13 @@
 import { CAPITULOS } from './dados.js';
 import * as audio from './audio.js';
 
-const caps = CAPITULOS.filter((c) => c.texto && c.texto.trim());
+// capítulo com 3+ fotos vira "série": passa por todas, ~3 s cada, com Ken Burns
+// em cada foto (a barrinha continua uma por capítulo; a duração cresce para caber)
+const SEG_POR_FOTO = 3;
+const emSerie = (c) => c.fotos.length > 2;
+
+const caps = CAPITULOS.filter((c) => c.texto && c.texto.trim())
+  .map((c) => (emSerie(c) ? { ...c, segundos: Math.max(c.segundos, c.fotos.length * SEG_POR_FOTO) } : c));
 
 const preCarregadas = new Set();
 function preCarregar(cap) {
@@ -30,6 +36,17 @@ const palavras = (txt, atraso0 = 0.35) => txt.split(/\s+/).map((p, i) =>
 // direções de Ken Burns (alternam a cada capítulo)
 const KB = ['kb-a', 'kb-b', 'kb-c', 'kb-d'];
 
+function fotoHtml(cap, i, src, k) {
+  if (!emSerie(cap)) {
+    return `
+      <div class="cap-foto${k ? ' segunda' : ''}"><img src="${src}" alt="" decoding="async" ${k ? 'loading="lazy"' : 'fetchpriority="high"'}></div>`;
+  }
+  // série: cada foto entra por cima da anterior no seu tempo (--i × --slot),
+  // e cada uma tem sua direção de Ken Burns
+  return `
+      <div class="cap-foto seq kbf-${'abcd'[(i + k) % 4]}" style="--i:${k}"><img src="${src}" alt="" decoding="async"${k ? '' : ' fetchpriority="high"'}></div>`;
+}
+
 export function iniciarHistoria(raiz, { aoFim }) {
   const barras = raiz.querySelector('.hs-barras');
   const palco = raiz.querySelector('.hs-palco');
@@ -45,8 +62,11 @@ export function iniciarHistoria(raiz, { aoFim }) {
     const el = document.createElement('article');
     el.className = `cap ${KB[i % KB.length]}${cap.destaque ? ' destaque' : ''}${cap.final ? ' final' : ''}`;
     el.style.setProperty('--dur', `${cap.segundos}s`);
-    const fotos = cap.fotos.map((src, k) => `
-      <div class="cap-foto${k ? ' segunda' : ''}"><img src="${src}" alt="" decoding="async" ${k ? 'loading="lazy"' : 'fetchpriority="high"'}></div>`).join('');
+    if (emSerie(cap)) {
+      el.classList.add('serie');
+      el.style.setProperty('--slot', `${(cap.segundos / cap.fotos.length).toFixed(2)}s`);
+    }
+    const fotos = cap.fotos.map((src, k) => fotoHtml(cap, i, src, k)).join('');
     const linhas = cap.linhas ? `<ul class="cap-linhas">${cap.linhas.map((l, k) =>
       `<li style="animation-delay:${(1.4 + k * 0.35).toFixed(2)}s">${esc(l)}</li>`).join('')}</ul>` : '';
     el.innerHTML = `
