@@ -1,0 +1,61 @@
+/* 💌 Cartas com hora marcada: envelope trancado, contagem, destravar e o campo do formulário */
+
+/* ===== envelope trancado ===== */
+.envelopes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.envelope.trancada { cursor: not-allowed; opacity: 1; }
+.envelope.trancada:active { transform: none; }
+.envelope.trancada .env-corpo { filter: saturate(0.55) brightness(0.82); }
+.envelope.trancada .env-cadeado {
+  width: 34px; height: 34px; font-size: 16px; animation: none;
+  background: radial-gradient(circle at 35% 35%, #ffe680, #c9a21c); color: #4a2a00;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(255, 217, 61, 0.25);
+}
+.env-conta {
+  margin-top: 2px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 217, 61, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 217, 61, 0.35);
+  color: var(--yellow); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ===== chegou a hora: o cadeado cai e o envelope brilha ===== */
+.envelope.destrava { animation: carta-destrava 1.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.envelope.destrava .env-selo { animation: carta-selo 1.2s ease-out; }
+.env-cai { position: absolute; left: 50%; top: 58%; z-index: 3; font-size: 22px; pointer-events: none; animation: carta-cadeado-cai 1s ease-in forwards; }
+@keyframes carta-destrava {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 217, 61, 0.9); }
+  15% { transform: rotate(-4deg) scale(1.03); }
+  30% { transform: rotate(4deg) scale(1.05); }
+  45% { transform: rotate(-2deg) scale(1.04); }
+  60% { transform: rotate(0) scale(1.02); box-shadow: 0 0 0 14px rgba(255, 217, 61, 0); }
+  100% { transform: none; box-shadow: 0 0 0 0 rgba(255, 217, 61, 0); }
+}
+@keyframes carta-selo { 0%, 40% { transform: translate(-50%, -50%) scale(0); } 70% { transform: translate(-50%, -50%) scale(1.35); } 100% { transform: translate(-50%, -50%) scale(1); } }
+@keyframes carta-cadeado-cai {
+  0% { transform: translate(-50%, -50%) rotate(0); opacity: 1; }
+  100% { transform: translate(-30%, 160%) rotate(35deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .envelope.destrava, .envelope.destrava .env-selo, .env-cai { animation-duration: 0.01s; }
+}
+
+/* ===== "que eu escrevi" ===== */
+.minha-txt small.minha-hora { margin-top: 2px; color: var(--yellow); font-weight: 600; }
+
+/* ===== formulário: só pode abrir a partir de… ===== */
+.hora-box { margin: 4px 0 14px; padding: 12px; border-radius: 16px; background: rgba(255, 217, 61, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 217, 61, 0.18); }
+.hora-box .rotulo { margin-top: 0; color: var(--yellow); }
+.hora-box .rotulo small { color: var(--text-soft); font-weight: 600; }
+.hora-atalhos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.hora-chip {
+  padding: 8px 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.07);
+  color: var(--text); font: 600 13px var(--font); cursor: pointer;
+}
+.hora-chip:active { transform: scale(0.97); }
+.hora-chip.ativo { background: rgba(255, 217, 61, 0.2); box-shadow: inset 0 0 0 1.5px var(--yellow); color: var(--yellow); }
+.hora-chip:focus-visible { outline: 2px solid var(--yellow); }
+.hora-linha { display: flex; align-items: center; gap: 8px; }
+.form .hora-linha input[type=datetime-local] { flex: 1; min-width: 0; margin-top: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.form .hora-linha input[type=datetime-local]::-webkit-calendar-picker-indicator { filter: sepia(1) saturate(6) hue-rotate(5deg) brightness(1.1); cursor: pointer; }
+.hora-limpar { flex: none; }
+.hora-dica { margin: 8px 2px 0; font-size: 12.5px; color: var(--text-soft); }
+.hora-dica strong { color: var(--yellow); }
