@@ -88,6 +88,9 @@ function popTo(d) {
 // ação do usuário (✕, ←, Esc): fecha até d e avisa
 function voltarPara(d) {
   popTo(d);
+  // o popTo já marca a profundidade como avisada (é o caminho do voltar do site);
+  // aqui quem fechou foi o ✕/salvar, então o site ainda não sabe: avisa de novo
+  if (EMBED) profAvisada = -1;
   informar();
 }
 
