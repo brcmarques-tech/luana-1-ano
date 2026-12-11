@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/virada.css?v=1" />
-  <link rel="modulepreload" href="js/main.js?v=1" />
+  <link rel="stylesheet" href="css/virada.css?v=2" />
+  <link rel="modulepreload" href="js/main.js?v=2" />
 </head>
 <body>
   <!-- céu: estrelas fixas (desenhadas uma vez) + camada viva (piscar / faíscas) -->
@@ -21,7 +21,8 @@
 
   <main id="telas">
     <!-- portão: o primeiro toque destrava o som -->
-    <section id="tela-portao" class="tela ativa" aria-live="polite">
+    <!-- começa escondido: o main.js só mostra o portão quando a etapa (pela hora certa) pede -->
+    <section id="tela-portao" class="tela" aria-live="polite">
       <div class="portao-caixa">
         <p class="portao-sup">Nós 💛</p>
         <h1 class="portao-titulo" id="portao-titulo">a virada</h1>
@@ -70,9 +71,12 @@
         <p class="espera-sup">2027 chega em…</p>
         <div class="espera-relogio" id="es-falta">--:--</div>
         <p class="espera-txt">fica aqui comigo. à meia-noite os fogos começam sozinhos 💛</p>
-        <button class="btn btn-grande" id="es-som" type="button" hidden>🔊 toca aqui pra ligar o som</button>
         <button class="btn" id="es-rever" type="button">ver nossa história de 2026</button>
+        <!-- aparece quando fotos, sons, música e vídeo da meia-noite já estão no celular (js/guardar.js) -->
+        <p class="espera-pronto" id="es-pronto" hidden style="margin:14px 0 0;font-size:12px;opacity:0.55;letter-spacing:0.02em">tudo pronto pra meia-noite ✓</p>
       </div>
+      <!-- só quando o som ainda não foi liberado (recarregou sem tocar): aviso pequeno no rodapé, some no 1º toque em qualquer lugar -->
+      <p id="es-som-dica" hidden style="position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));margin:0;text-align:center;font-size:13px;opacity:0.6;pointer-events:none">🔇 toque em qualquer lugar pra ter som</p>
     </section>
 
     <!-- 5. depois da meia-noite -->
@@ -90,7 +94,7 @@
           <div class="carta-selo" id="carta-selo" aria-hidden="true">🔒</div>
           <div class="carta-info">
             <p class="card-rot">uma carta pra você</p>
-            <p class="carta-quando" id="carta-quando">selada até 31/12/2027, 23:59</p>
+            <p class="carta-quando" id="carta-quando">abre na virada 💛</p>
             <p class="carta-falta" id="carta-falta"></p>
           </div>
           <button class="btn btn-peq" id="carta-abrir" type="button" hidden>abrir 💌</button>
@@ -128,6 +132,6 @@
 
   <!-- mudo global do app (silencia todo <audio>/<video>; o Web Audio dos fogos lê o mesmo estado) -->
   <script type="module" src="../js/som.js"></script>
-  <script type="module" src="js/main.js?v=1"></script>
+  <script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

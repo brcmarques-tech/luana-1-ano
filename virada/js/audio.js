@@ -7,7 +7,7 @@
 import { MUSICAS } from './dados.js';
 import { mudo, aoMudar } from '../../js/som.js'; // mudo global do app
 
-const SONS = {
+export const SONS = {
   boomGrande: 'sons/boom-grande.mp3',
   boomSeco: 'sons/boom-seco.mp3',
   subida: 'sons/subida.mp3',
@@ -29,7 +29,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 export function destravar() {
   // iPhone: sem isso o Web Audio fica MUDO com a chave de silencioso ligada
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* sem audioSession */ }
-  if (destravado && ctx?.state === 'running') { rotearMusica(); return; }
+  if (destravado && ctx?.state === 'running') { rotearMusica(); tocarPendente(); return; }
   try {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -49,7 +49,12 @@ export function destravar() {
     destravado = true;
     carregarEfeitos();
   } catch { /* sem áudio, segue a vida */ }
-  // a música pendente (pedida antes do toque) começa agora
+  tocarPendente();
+}
+
+// a música pendente (pedida antes do toque, ou que falhou no play) começa agora.
+// Fica fora do "já destravado": um play que falhou depois (rede) tenta de novo no próximo toque.
+function tocarPendente() {
   if (pendente) { const p = pendente; pendente = null; tocarMusica(p.id, p.opts); }
 }
 
@@ -57,14 +62,18 @@ export const audioPronto = () => !!ctx && ctx.state === 'running';
 
 function carregarEfeitos() {
   if (carregando) return carregando;
+  let faltou = false;
   carregando = Promise.all(Object.entries(SONS).map(async ([k, url]) => {
+    if (buffers[k]) return;
     try {
       const r = await fetch(url);
+      if (!r.ok) throw new Error(r.status);
       const arr = await r.arrayBuffer();
       buffers[k] = await ctx.decodeAudioData(arr);
-    } catch { /* som que falhou vira silêncio */ }
+    } catch { faltou = true; /* som que falhou vira silêncio (e tenta de novo no próximo toque) */ }
   })).then(() => {
-    crepitares = [0, 1, 2].map((i) => sintetizarCrepitar(1.6 + i * 0.4, i));
+    if (!crepitares.length) crepitares = [0, 1, 2].map((i) => sintetizarCrepitar(1.6 + i * 0.4, i));
+    if (faltou) carregando = null;
   });
   return carregando;
 }
@@ -370,12 +379,17 @@ export function pausarMusica(fade = 500) {
   const a = players[ativo];
   rampa(a, 0, fade, () => { a.pause(); avisar(); });
 }
+/** devolve false se não havia música começada pra retomar */
 export function retomarMusica(fade = 600) {
   const a = players[ativo];
-  if (!a.src) return;
+  if (!a.src || !destravado) return false;
   a.play().then(avisar).catch(() => {});
   rampa(a, alvoVol, fade);
+  return true;
 }
+
+/** esquece a música que ia começar no próximo toque (o vídeo vai tocar com som) */
+export function descartarPendente() { pendente = null; }
 export const musicaTocando = () => !players[ativo].paused;
 
 /** abaixa (ducking) ou devolve o volume da música */

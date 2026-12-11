@@ -27,28 +27,81 @@ const ALVOS = {
 };
 
 let offset = 0;
+let fixo = false; // ?agora= / ?virada=: o relógio de teste não é corrigido pelo servidor
+const LS_OFFSET = 'virada2027_offset'; // última diferença servidor − celular que deu certo
 
-async function offsetServidor() {
-  try {
-    const res = await fetch(`${location.pathname}?t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
-    const d = res.headers.get('Date');
-    if (!d) return 0;
-    return new Date(d).getTime() - Date.now();
-  } catch {
-    return 0;
+// fetch com prazo: rede ruim não pode segurar a noite
+function comPrazo(url, ms) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const t = setTimeout(() => ctl?.abort(), ms);
+  return fetch(url, { method: 'HEAD', cache: 'no-store', signal: ctl?.signal }).finally(() => clearTimeout(t));
+}
+
+// O header Date vem truncado no segundo. Cada amostra dá um intervalo onde a
+// hora certa tem que estar; várias amostras espaçadas (pegando a virada do
+// segundo do servidor) estreitam a interseção para bem menos de 1 s.
+// Devolve null se não deu pra falar com o servidor.
+async function offsetServidor(amostras = 1, intervalo = 0) {
+  let baixo = -Infinity, alto = Infinity, ok = 0;
+  for (let i = 0; i < amostras; i++) {
+    if (i && intervalo) await new Promise((r) => setTimeout(r, intervalo));
+    try {
+      const t0 = Date.now();
+      const res = await comPrazo(`${location.pathname}?t=${t0}`, 4000);
+      const t1 = Date.now();
+      const d = new Date(res.headers.get('Date') || '').getTime();
+      if (!Number.isFinite(d)) continue;
+      // servidor viu algo entre d e d+1000, num instante entre t0 e t1 (relógio local)
+      baixo = Math.max(baixo, d - t1);
+      alto = Math.min(alto, d + 1000 - t0);
+      ok++;
+    } catch { break; } // sem rede: nem tenta as outras
   }
+  if (!ok) return null;
+  const off = baixo <= alto ? (baixo + alto) / 2 : baixo + 500;
+  try { localStorage.setItem(LS_OFFSET, JSON.stringify({ off, em: Date.now() })); } catch { /* sem storage */ }
+  return off;
+}
+
+// Plano B (sem rede): a última diferença que deu certo neste aparelho (vale
+// enquanto ninguém mexer no relógio). Sem nada guardado, o relógio do celular
+// (no Android, sincronizado pela operadora — quase sempre certo).
+function offsetGuardado() {
+  try {
+    const g = JSON.parse(localStorage.getItem(LS_OFFSET) || 'null');
+    if (g && Number.isFinite(g.off) && Date.now() - g.em < 7 * 86400e3) return g.off;
+  } catch { /* nada */ }
+  return 0;
 }
 
 export async function iniciarRelogio() {
   const agoraParam = ehLocal ? params.get('agora') : null;
   if (modoTeste && ALVOS[modoTeste] != null) {
     offset = ALVOS[modoTeste] - Date.now();
+    fixo = true;
   } else if (agoraParam) {
     const t = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(agoraParam) ? agoraParam : `${agoraParam}-03:00`).getTime();
     offset = Number.isFinite(t) ? t - Date.now() : 0;
+    fixo = true;
   } else {
-    offset = await offsetServidor();
+    const off = await offsetServidor();
+    offset = off ?? offsetGuardado();
   }
+}
+
+/**
+ * Confere de novo com o servidor (ao voltar do bloqueio, de tempos em tempos).
+ * Só aceita a correção se `podeMexer(diferença)` deixar — durante a contagem e os
+ * fogos o relógio não pula.
+ */
+let ressincronizando = false;
+export async function ressincronizar(podeMexer = () => true) {
+  if (fixo || ressincronizando || !navigator.onLine) return;
+  ressincronizando = true;
+  try {
+    const off = await offsetServidor(4, 280);
+    if (off != null && Math.abs(off - offset) > 400 && podeMexer(off - offset)) offset = off;
+  } finally { ressincronizando = false; }
 }
 
 export const agora = () => Date.now() + offset;
