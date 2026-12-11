@@ -28,7 +28,14 @@ export function toast(msg, acao) {
 // ===================== pilha de telas (voltar do Android / site) =====================
 const pilha = []; // funções que desfazem cada camada
 const toParent = (msg) => { try { window.parent.postMessage(msg, location.origin); } catch { /* nada */ } };
-const contarProfundidade = () => { if (EMBED) toParent({ type: 'nos:depth', depth: pilha.length }); };
+// avisa o site no fim da tarefa: fechar o balão e entrar no país no mesmo toque
+// vira um aviso só (sem o site voltar e empilhar o histórico à toa)
+let avisoAgendado = false;
+const contarProfundidade = () => {
+  if (!EMBED || avisoAgendado) return;
+  avisoAgendado = true;
+  queueMicrotask(() => { avisoAgendado = false; toParent({ type: 'nos:depth', depth: pilha.length }); });
+};
 
 export function empilhar(desfazer) {
   pilha.push(desfazer);
@@ -207,6 +214,20 @@ function abrirBalao(latlng, titulo, sub, dica, entrar, pagina) {
   if (entrar) botao('entrar ›', 'b-entrar', entrar);
   if (linha.children.length) el.appendChild(linha);
   balao.setLatLng(latlng).setContent(el).openOn(map);
+  // dentro do app o balão é uma camada: o voltar do Android fecha ele (antes saía do Mapa).
+  // trocar de país com o balão aberto reaproveita a mesma camada
+  if (EMBED && !balaoNaPilha) { balaoNaPilha = true; empilhar(desfazBalao); }
+}
+let balaoNaPilha = false;
+function desfazBalao() { balaoNaPilha = false; tirarDestaque(); }
+/** o balão fechou por outro caminho (toque fora, entrar no país, abrir a página): sai da pilha */
+function balaoFechou() {
+  if (!balaoNaPilha) return;
+  balaoNaPilha = false;
+  const i = pilha.lastIndexOf(desfazBalao);
+  if (i < 0) return;
+  pilha.splice(i, 1);
+  contarProfundidade();
 }
 
 // ===================== barra (voltar + trilha) =====================
@@ -702,6 +723,7 @@ async function iniciarMapa() {
   map.attributionControl.addAttribution('dados: <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://www.geoboundaries.org/">geoBoundaries</a>, OpenStreetMap');
   balao = L.popup({ closeButton: false, autoPan: false, className: 'balao', offset: [0, -4], maxWidth: 240 });
   map.on('click', (e) => { if (!e.originalEvent?._nos) tirarDestaque(); });
+  map.on('popupclose', (e) => { if (e.popup === balao) balaoFechou(); });
   window.__mapa = { map, V, A, G, abrirLugar, voltar, pilha };
 
   agora = criarAgora({ L, map, embed: EMBED, toParent, toast });
