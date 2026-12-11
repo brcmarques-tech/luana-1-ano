@@ -1,7 +1,7 @@
 /* Linha do tempo — Nós 💛 2.0 */
 .contador { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 16px 12px 6px; text-align: center; }
 .contador > div:not(.sep) { display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.contador b { font-family: 'Caveat', cursive; font-size: 46px; line-height: .95; color: var(--yellow); }
+.contador b { font-family: 'Caveat', cursive; font-size: 46px; line-height: .95; color: var(--yellow); min-width: 2.2em; text-align: center; font-variant-numeric: tabular-nums; }
 .contador span { font-size: 13px; font-weight: 700; color: var(--text-soft); }
 .contador .sep { font-size: 20px; opacity: .8; }
 .desde { text-align: center; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
@@ -29,7 +29,7 @@
 .mes-cab { display: flex; align-items: center; gap: 8px; min-height: 34px; }
 .mes-cab h3 { flex: 1; min-width: 0; font-family: 'Caveat', cursive; font-size: 28px; line-height: 1.05; color: var(--yellow); text-transform: lowercase; }
 .mes-cab h3 small { font-size: 22px; color: var(--text-soft); }
-.mais-mes { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: var(--text-soft); font-size: 18px; }
+.mais-mes { flex: none; width: 44px; height: 44px; margin: -5px -4px -5px 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: var(--text-soft); font-size: 18px; }
 .mes-vazio { margin: 4px 0; }
 .mes-vazio .ponto { top: 13px; width: 9px; height: 9px; left: calc(var(--x) - 34px - 3px); background: rgba(224, 213, 240, .45); box-shadow: none; }
 .marcar { border: 0; background: none; padding: 8px 0; min-height: 36px; text-align: left; color: var(--muted); font-size: 14px; font-weight: 500; }
@@ -44,7 +44,7 @@
 .mom-topo { display: flex; align-items: center; gap: 8px; }
 .mom-data { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--pink); text-transform: lowercase; }
 .mom-salvando { font-size: 11px; color: var(--muted); }
-.mom-menu { width: 36px; height: 36px; margin: -4px -6px -4px 0; font-size: 20px; }
+.mom-menu { width: 44px; height: 44px; margin: -8px -10px -8px 0; font-size: 20px; }
 .mom-tit { font-size: 18px; font-weight: 700; line-height: 1.25; margin: 2px 0 8px; overflow-wrap: anywhere; }
 .mom-txt { color: var(--text-soft); font-size: 15px; line-height: 1.45; white-space: pre-line; margin-top: 8px; overflow-wrap: anywhere; }
 .mom-rodape { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
@@ -73,6 +73,10 @@
   background: linear-gradient(135deg, var(--pink), var(--pink-dark)); box-shadow: 0 8px 24px rgba(255, 94, 138, .45);
 }
 .fab:active { transform: scale(.93); }
+.fab { transition: transform .2s ease, opacity .2s ease; }
+.fab.some { transform: translateY(calc(100% + 30px)); opacity: 0; pointer-events: none; }
+/* o fim da lista sobe acima do ＋ */
+#view { padding-bottom: calc(110px + var(--safe-bottom)); }
 
 /* formulário */
 .folha-form { max-width: 560px; }

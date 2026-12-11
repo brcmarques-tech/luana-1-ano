@@ -145,6 +145,9 @@ function garantirMes(ym) {
 function pintar() {
   const ol = $('linha');
   if (!ol) return;
+  // 1ª vez neste aparelho (nada guardado) e a lista ainda vindo: só os esqueletos. Pintar os
+  // meses vazios e trocar por cartões logo depois fazia a tela pular (CLS 0,23)
+  if (!Mo.M.carregado && !Mo.M.lista.length) { pintarContador(); return; }
   const porMes = new Map();
   for (const m of Mo.ordenados()) {
     if (!porMes.has(m.month)) porMes.set(m.month, []);
@@ -192,6 +195,9 @@ function pintar() {
   ligarSentinela(ol, meses.length > visiveis.length);
   pintarContador();
   pintarSemente();
+  // a tela ainda não encheu: traz mais meses já, na mesma pintura (esperar o observador
+  // trazer o lote seguinte um quadro depois empurrava tudo — CLS)
+  if (!sentinela.hidden && sentinela.getBoundingClientRect().top < innerHeight + 120) { limiteMeses += LOTE_MESES; pintar(); }
 }
 
 function pintarCartoes(box, ms) {
@@ -473,6 +479,14 @@ async function iniciar() {
     if (s) abrirFotos(m, +s.dataset.k);
   });
   $('fab').onclick = () => abrirForm();
+  // o ＋ sai do caminho ao rolar para baixo (cobria o ⋯ dos cartões) e volta ao subir
+  let yAnt = scrollY;
+  addEventListener('scroll', () => {
+    const y = scrollY;
+    if (Math.abs(y - yAnt) < 10) return;
+    $('fab').classList.toggle('some', y > yAnt && y > 120);
+    yAnt = y;
+  }, { passive: true });
 
   try {
     await Mo.carregar();
