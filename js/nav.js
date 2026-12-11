@@ -43,7 +43,7 @@ const NEXT_TRACK = {
   hanami: 'loves',
   serendipity: 'loves',
   loves: 'game',
-  game: 'puzzle',
+  game: 'final', // o puzzle toca a mesma faixa do jogo (não existe puzzle.mp3)
   puzzle: 'final',
 };
 
