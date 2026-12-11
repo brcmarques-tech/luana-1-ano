@@ -1826,6 +1826,7 @@ async function openMenu() {
   btn.textContent = st === 'on' ? '🔕 Desativar notificações' : st === 'denied' ? '🔔 Notificações bloqueadas' : '🔔 Ativar notificações';
   btn.hidden = st === 'unsupported';
   $('menu-install').hidden = !Push.canInstall();
+  $('menu-ios').hidden = !Push.iosSemInstalar();
   $('menu-sheet').hidden = false;
 }
 
@@ -1836,10 +1837,18 @@ async function menuAction(act) {
     case 'avatar': $('avatar-file').click(); break;
     case 'bg': chooseBg(); break;
     case 'install': Push.promptInstall(); break;
+    case 'ios':
+      modal(`<h2>Avisos no iPhone 🔔</h2>
+        <p>O iPhone só manda aviso de mensagem com o app na Tela de Início:</p>
+        <p>1. No Safari, toque em <b>Compartilhar</b> (o quadrado com a setinha ↑).<br>
+        2. Escolha <b>Adicionar à Tela de Início</b> e toque em Adicionar.<br>
+        3. Abra pelo ícone novo, entre na Conversa e ative no menu ⋮.</p>
+        <p>(precisa do iOS 16.4 ou mais novo)</p>`, [{ label: 'Entendi 💛', value: true, primary: true }]);
+      break;
     case 'push': {
       const st = $('menu-push').dataset.state;
       if (st === 'on') { await Push.disablePush(); toast('Notificações desativadas'); }
-      else if (st === 'denied') modal('<h2>Notificações bloqueadas</h2><p>Libere nas configurações do site (cadeado ao lado do endereço → Notificações → Permitir) e tente de novo.</p>');
+      else if (st === 'denied') modal('<h2>Notificações bloqueadas</h2><p>No Android: toque no cadeado ao lado do endereço → Notificações → Permitir.<br>No iPhone: Ajustes → Notificações → escolha o app → Permitir Notificações.<br>Depois tente de novo.</p>');
       else turnOnPush();
       break;
     }

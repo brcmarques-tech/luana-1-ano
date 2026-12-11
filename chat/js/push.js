@@ -17,6 +17,16 @@ export async function registerSW() {
 export const pushSupported = () =>
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
+// iPhone/iPad no Safari, fora do app instalado na Tela de Início: lá não existe
+// Push nem "instalar" automático (iOS 16.4+ só avisa com o app adicionado à tela)
+export const iosSemInstalar = () => {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!ios) return false;
+  let instalado = !!navigator.standalone;
+  try { instalado ||= !!top.navigator.standalone || top.matchMedia('(display-mode: standalone)').matches; } catch { /* iframe de outra origem */ }
+  return !instalado;
+};
+
 function b64ToBytes(b64) {
   const pad = '='.repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
