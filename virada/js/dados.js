@@ -17,15 +17,11 @@ export const HORA_VIRADA   = new Date('2027-01-01T00:00:00-03:00').getTime();
 export const HORA_CARTA    = HORA_VIRADA;
 
 // ---- músicas do casal ("era você" em 5 línguas) ----------------------------
-export const MUSICAS = {
+export const MUSICAS = { // só uma (pedido do Bruno: a espera baixa ~20 MB, não 67)
   beijo:  { src: '../assets/audio/antes-do-primeiro-beijo.mp3', titulo: 'Antes do primeiro beijo' },
-  kimi:   { src: '../assets/audio/kimi-datta.mp3',              titulo: '君だった' },
-  cetait: { src: '../assets/audio/cetait-toi.mp3',              titulo: 'C’était Toi' },
-  neo:    { src: '../assets/audio/neoyeosseo.mp3',              titulo: '너였어' },
-  eto:    { src: '../assets/audio/eto-ty.mp3',                  titulo: 'Это ты' },
 };
 // ordem do player da espera
-export const PLAYLIST_ESPERA = ['beijo', 'kimi', 'cetait', 'neo', 'eto'];
+export const PLAYLIST_ESPERA = ['beijo'];
 // a música que entra junto com os fogos (e `inicio` em segundos, se quiser cair no refrão)
 export const MUSICA_VIRADA = { id: 'beijo', inicio: 0 };
 
@@ -44,7 +40,7 @@ export const CAPITULOS = [
     texto: 'primeiro natal juntos, e agora noivos 💍🎄',
     fotos: ['fotos/dez25-natal.webp', 'fotos/dez25-anel.webp'],
     fundo: 'fotos/dez25-natal-mini.webp',
-    musica: 'kimi',
+    musica: 'beijo',
     segundos: 8,
   },
   {
@@ -52,7 +48,7 @@ export const CAPITULOS = [
     texto: 'o melhor início de ano de todos — porque foi com você 💛',
     fotos: ['fotos/jan26.webp'],
     fundo: 'fotos/jan26-mini.webp',
-    musica: 'kimi',
+    musica: 'beijo',
     segundos: 8,
   },
   {
@@ -60,7 +56,7 @@ export const CAPITULOS = [
     texto: 'primeiro carnaval juntos 🎉',
     fotos: ['fotos/fev26.webp', 'fotos/fev26-rua.webp', 'fotos/fev26-2.webp', 'fotos/fev26-3.webp'],
     fundo: 'fotos/fev26-mini.webp',
-    musica: 'kimi',
+    musica: 'beijo',
     segundos: 8,
   },
   {
@@ -68,7 +64,7 @@ export const CAPITULOS = [
     texto: 'é o nosso início né 💛',
     fotos: ['fotos/mar26.webp', 'fotos/mar26-2.webp', 'fotos/mar26-3.webp', 'fotos/mar26-4.webp'],
     fundo: 'fotos/mar26-mini.webp',
-    musica: 'cetait',
+    musica: 'beijo',
     segundos: 7,
   },
   {
@@ -76,7 +72,7 @@ export const CAPITULOS = [
     texto: 'te ensinei a andar a cavalo 🐴',
     fotos: ['fotos/abr26.webp', 'fotos/abr26-2.webp', 'fotos/abr26-3.webp', 'fotos/abr26-4.webp', 'fotos/abr26-5.webp'],
     fundo: 'fotos/abr26-mini.webp',
-    musica: 'cetait',
+    musica: 'beijo',
     segundos: 7,
   },
   {
@@ -84,7 +80,7 @@ export const CAPITULOS = [
     texto: 'obrigado por atravessar esse mês difícil comigo 💛',
     fotos: ['fotos/mai26.webp', 'fotos/mai26-2.webp', 'fotos/mai26-3.webp', 'fotos/mai26-4.webp'],
     fundo: 'fotos/mai26-mini.webp',
-    musica: 'cetait',
+    musica: 'beijo',
     segundos: 8,
   },
   {
@@ -92,7 +88,7 @@ export const CAPITULOS = [
     texto: '1 ANO 💛 — e olha onde a gente chegou',
     fotos: ['fotos/jun26.webp', 'fotos/jun26-b.webp'],
     fundo: 'fotos/jun26-b-mini.webp',
-    musica: 'neo',
+    musica: 'beijo',
     segundos: 9,
     destaque: true,
   },
@@ -101,7 +97,7 @@ export const CAPITULOS = [
     texto: '', // TODO Bruno: julho 2026 — [escreva aqui]
     fotos: ['fotos/jul26.webp'], // TODO Bruno: foto de julho (esta é só sugestão)
     fundo: 'fotos/jul26-mini.webp',
-    musica: 'neo',
+    musica: 'beijo',
     segundos: 7,
   },
   {
@@ -109,7 +105,7 @@ export const CAPITULOS = [
     texto: '', // TODO Bruno: agosto 2026 — [escreva aqui]
     fotos: ['fotos/ago26.webp'], // TODO Bruno: foto de agosto (sugestão)
     fundo: 'fotos/ago26-mini.webp',
-    musica: 'neo',
+    musica: 'beijo',
     segundos: 7,
   },
   {
@@ -117,7 +113,7 @@ export const CAPITULOS = [
     texto: '', // TODO Bruno: setembro 2026 — [escreva aqui]
     fotos: ['fotos/set26.webp'], // TODO Bruno: foto de setembro (sugestão)
     fundo: 'fotos/set26-mini.webp',
-    musica: 'neo',
+    musica: 'beijo',
     segundos: 7,
   },
   {
@@ -127,7 +123,7 @@ export const CAPITULOS = [
     linhas: ['Antes do primeiro beijo', '君だった', 'C’était Toi', '너였어', 'Это ты'],
     fotos: ['fotos/out26.webp'], // TODO Bruno: trocar por uma foto de outubro, se tiver
     fundo: 'fotos/out26-mini.webp',
-    musica: 'eto',
+    musica: 'beijo',
     segundos: 10,
   },
   {
@@ -135,7 +131,7 @@ export const CAPITULOS = [
     texto: '', // TODO Bruno: novembro 2026 — [escreva aqui]
     fotos: ['fotos/nov26.webp'], // TODO Bruno: foto de novembro (sugestão)
     fundo: 'fotos/nov26-mini.webp',
-    musica: 'eto',
+    musica: 'beijo',
     segundos: 7,
   },
   {
@@ -143,7 +139,7 @@ export const CAPITULOS = [
     texto: '', // TODO Bruno: dezembro 2026 — [escreva aqui]
     fotos: ['fotos/dez26.webp'], // TODO Bruno: foto de dezembro (sugestão)
     fundo: 'fotos/dez26-mini.webp',
-    musica: 'eto',
+    musica: 'beijo',
     segundos: 7,
   },
   {
@@ -151,7 +147,7 @@ export const CAPITULOS = [
     texto: '2027 tá chegando. vem comigo ver os fogos? 🎆',
     fotos: ['fotos/e-agora.webp'],
     fundo: 'fotos/e-agora-mini.webp',
-    musica: 'eto',
+    musica: 'beijo',
     segundos: 9,
     final: true, // termina levando para a contagem final
   },
