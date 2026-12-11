@@ -114,6 +114,7 @@
     const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     const embed = document.documentElement.classList.contains('embed');
+    const paraPai = (msg) => { try { window.parent.postMessage(msg, location.origin); } catch { /* nada */ } };
     if (!embed && !(await liberado())) { location.replace('/'); }
     document.documentElement.style.visibility = '';
 
@@ -156,11 +157,24 @@
       player.classList.add('on');
       player.requestFullscreen?.().catch(() => {});
       video.play().catch(() => {});
-      history.pushState({ video: v.id }, '');
+      // dentro do app (iframe do Mais): o site cuida do voltar pela profundidade (nos:depth / nos:pop);
+      // aberto direto: uma entrada no histórico, para o voltar do celular fechar o vídeo
+      if (embed) paraPai({ type: 'nos:depth', depth: 1 });
+      else history.pushState({ video: v.id }, '');
     });
-    $('fechar').addEventListener('click', () => history.back());
+    const sair = () => {
+      if (!player.classList.contains('on')) return;
+      fechar();
+      if (embed) paraPai({ type: 'nos:depth', depth: 0 });
+      else if (history.state?.video) history.back();
+    };
+    $('fechar').addEventListener('click', sair);
+    video.addEventListener('ended', sair);
     addEventListener('popstate', () => { if (player.classList.contains('on')) fechar(); });
-    video.addEventListener('ended', () => history.back());
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || e.source !== window.parent) return;
+      if (e.data?.type === 'nos:pop' && player.classList.contains('on')) { fechar(); paraPai({ type: 'nos:depth', depth: 0 }); }
+    });
   </script>
 </body>
 </html>
