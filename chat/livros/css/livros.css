@@ -154,6 +154,8 @@ h1, h2, h3, p { margin: 0; }
   background: linear-gradient(135deg, rgba(255, 94, 138, .22), rgba(58, 31, 94, .9)); border: 1px solid rgba(255, 94, 138, .25); cursor: pointer;
 }
 .now-card:only-child { flex-basis: 100%; }
+/* min-width 0: o autor numa linha só (nowrap) esticava o cartão pra fora da tela */
+.now-card { min-width: 0; }
 .now-card:active { transform: scale(.99); }
 .now-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .now-body h3 { font-size: 17px; }
