@@ -21,6 +21,9 @@
     .top { flex: none; padding: calc(12px + env(safe-area-inset-top)) 14px 10px; display: flex; align-items: center; gap: 10px; }
     .top a { color: var(--text-soft); text-decoration: none; font-weight: 700; padding: 6px 0; }
     .embed .top a { display: none; }
+    /* dentro do Mais a barra de cima já diz "← Jogos": sem o título repetido */
+    .embed .top { display: none; }
+    .embed .abas { margin-top: 10px; }
     h1 { margin: 0; font-family: Caveat, cursive; font-size: 32px; color: var(--yellow); line-height: 1; }
     .abas { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 12px 10px; padding: 4px;
       background: var(--bg-soft); border-radius: 16px; }
