@@ -1334,6 +1334,7 @@ body.screen-loading .hud {
 .final-video-player {
   width: min(92vw, 680px);
   max-height: 85vh;
+  max-height: 85dvh;
   border-radius: 12px;
   outline: none;
   box-shadow: 0 0 60px rgba(255, 94, 138, 0.2);
@@ -1492,6 +1493,7 @@ body.screen-loading .hud {
 .pateta-video {
   max-width: 94vw;
   max-height: 88vh;
+  max-height: 88dvh;
   border-radius: 12px;
   box-shadow: 0 8px 40px rgba(0,0,0,0.8);
 }
@@ -3187,6 +3189,7 @@ body.keyboard-open .screen.active {
   width: 100%;
   max-width: 420px;
   max-height: 88vh;
+  max-height: 88dvh;
   background: #0e0e0e;
   border-radius: 0 0 20px 20px;
   padding: 32px 20px 24px;
@@ -5184,6 +5187,7 @@ body:has(#screen-constellation.active) .pet--dead {
   width: 100%;
   height: 100%;
   max-width: min(100vw, 100vh);
+  max-width: min(100vw, 100dvh);
   transform: scale(1) translate(0, 0);
   transform-origin: center center;
   transition: transform 2s cubic-bezier(0.65, 0, 0.35, 1);
@@ -5368,6 +5372,7 @@ body:has(#screen-constellation.active) .pet--dead {
 .cr-iframe {
   width: min(500px, 98vw);
   height: min(820px, 94vh);
+  height: min(820px, 94dvh);
   border: none;
   border-radius: 22px;
   background: transparent;
@@ -5764,6 +5769,7 @@ body:has(#screen-constellation.active) .pet--dead {
   font-size: 1rem;
   letter-spacing: 1px;
   border-radius: 50px;
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   pointer-events: auto;
 }
