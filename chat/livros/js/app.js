@@ -17,7 +17,9 @@ const MOCK = params.get('mock') === '1';
 const EMBED = params.get('embed') === '1' && window.parent !== window;
 const stack = [location.hash || '#/estante'];
 const toParent = (msg) => { try { window.parent.postMessage(msg, location.origin); } catch { /* nada */ } };
-const tellDepth = () => toParent({ type: 'nos:depth', depth: stack.length - 1 });
+// as folhas ("Já li", páginas, nota…) são o #modal: contam como mais uma camada pro voltar do Android
+const modalAberto = () => { const m = document.getElementById('modal'); return !!m && !m.hidden; };
+const tellDepth = () => toParent({ type: 'nos:depth', depth: stack.length - 1 + (modalAberto() ? 1 : 0) });
 
 const TITLES = { estante: 'Nossa estante', buscar: 'Buscar livros', livro: 'Livro', notas: 'Anotações', stats: 'Nosso ano' };
 const LOADERS = {
@@ -52,6 +54,8 @@ function switchSection(hash) {
 
 function popTo(depth) {
   const n = Math.max(0, depth);
+  // a folha aberta é a camada de cima: fecha como um toque fora dela
+  if (modalAberto() && n < stack.length) document.getElementById('modal').click();
   if (n >= stack.length - 1) return;
   stack.length = n + 1;
   location.replace(stack[n]);
@@ -75,6 +79,8 @@ function wireEmbed() {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     if (e.data?.type === 'nos:pop') popTo(e.data.depth | 0);
   });
+  const m = document.getElementById('modal');
+  if (m) new MutationObserver(tellDepth).observe(m, { attributes: true, attributeFilter: ['hidden'] });
   // Esc (PC): volta uma tela; na raiz, volta ao Início do site
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !$('modal').hidden) return;
