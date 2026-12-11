@@ -132,7 +132,12 @@ export function fmtReadAt(at) {
   return `${d} ${MES[m - 1]} ${y}`;
 }
 export const nf = (n) => Number(n || 0).toLocaleString('pt-BR');
-export const authorsOf = (b) => [...new Set(b?.authors || [])].join(', ');
+// sem repetir o mesmo autor com/sem acento ("Itamar Vieira Junior, Itamar Vieira Júnior")
+const chaveAutor = (a) => String(a).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+export const authorsOf = (b) => {
+  const vistos = new Set();
+  return (b?.authors || []).filter((a) => { const k = chaveAutor(a); if (!k || vistos.has(k)) return false; vistos.add(k); return true; }).join(', ');
+};
 export const isMe = (u) => u === S.me;
 
 // ---------- skeleton ----------
