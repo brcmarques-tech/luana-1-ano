@@ -58,7 +58,7 @@ body {
 #app {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: calc(100dvh - var(--tabbar-h, 0px));
   max-width: 480px;
   margin: 0 auto;
   overflow: hidden;
@@ -888,7 +888,8 @@ body.screen-loading .hud {
 #screen-game {
   flex-direction: column;
   justify-content: flex-start;
-  padding: 24px 20px 20px;
+  /* embaixo: espaço pro "← voltar" e o ⌨️ flutuantes (cobriam o "pular jogo") */
+  padding: 24px 20px 76px;
   align-items: stretch;
   gap: 16px;
 }
@@ -1050,6 +1051,7 @@ body.screen-loading .hud {
   cursor: pointer;
   letter-spacing: 0.05em;
   padding: 6px 12px;
+  min-height: 44px; /* alvo de dedo */
   transition: color 0.2s;
 }
 .btn-skip:hover { color: rgba(255, 255, 255, 0.7); }
@@ -1332,6 +1334,7 @@ body.screen-loading .hud {
 .final-video-player {
   width: min(92vw, 680px);
   max-height: 85vh;
+  max-height: 85dvh;
   border-radius: 12px;
   outline: none;
   box-shadow: 0 0 60px rgba(255, 94, 138, 0.2);
@@ -1344,8 +1347,8 @@ body.screen-loading .hud {
   background: rgba(255,255,255,0.08);
   border: 1px solid rgba(255,255,255,0.2);
   color: #fff;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   font-size: 1rem;
   cursor: pointer;
@@ -1380,7 +1383,7 @@ body.screen-loading .hud {
 
 .egg-toast {
   position: fixed;
-  bottom: max(env(safe-area-inset-bottom, 24px), 24px);
+  bottom: calc(max(env(safe-area-inset-bottom, 24px), 24px) + var(--tabbar-h, 0px));
   left: 50%;
   transform: translateX(-50%) translateY(20px);
   background: var(--bg-soft);
@@ -1490,6 +1493,7 @@ body.screen-loading .hud {
 .pateta-video {
   max-width: 94vw;
   max-height: 88vh;
+  max-height: 88dvh;
   border-radius: 12px;
   box-shadow: 0 8px 40px rgba(0,0,0,0.8);
 }
@@ -1625,7 +1629,7 @@ body.screen-loading .hud {
 
 .pet-layer {
   position: fixed;
-  bottom: 0;
+  bottom: var(--tabbar-h, 0px);
   left: 0;
   right: 0;
   height: 80px;
@@ -2767,7 +2771,7 @@ body.screen-loading .hud {
 .btn-keyboard {
   display: none;
   position: fixed;
-  bottom: max(env(safe-area-inset-bottom, 18px), 18px);
+  bottom: calc(max(env(safe-area-inset-bottom, 18px), 18px) + var(--tabbar-h, 0px));
   left: 50%;
   transform: translateX(-50%);
   width: 46px;
@@ -3185,6 +3189,7 @@ body.keyboard-open .screen.active {
   width: 100%;
   max-width: 420px;
   max-height: 88vh;
+  max-height: 88dvh;
   background: #0e0e0e;
   border-radius: 0 0 20px 20px;
   padding: 32px 20px 24px;
@@ -3296,8 +3301,8 @@ body.keyboard-open .screen.active {
   position: absolute;
   top: 14px;
   right: 14px;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3495,10 +3500,10 @@ body.keyboard-open .screen.active {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: var(--text);
-  width: 32px;
-  height: 32px;
+  width: 44px; /* alvo de dedo */
+  height: 44px;
   border-radius: 50%;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -3583,7 +3588,7 @@ body.keyboard-open .screen.active {
 
 .puzzle-milestone-toast {
   position: fixed;
-  bottom: 80px;
+  bottom: calc(80px + var(--tabbar-h, 0px));
   left: 50%;
   transform: translateX(-50%) translateY(12px);
   background: rgba(26, 10, 46, 0.95);
@@ -4624,6 +4629,9 @@ body.keyboard-open .screen.active {
 
 @media (orientation: landscape) and (max-height: 500px) {
   .landscape-warning { display: flex; }
+  /* o aviso de "gire o celular" é só do Início: deixa a barra de abas à vista e tocável
+     (Conversa, Mapa… funcionam deitado) */
+  .landscape-warning { bottom: var(--tabbar-h, 0px); }
 }
 
 /* ===== skull mode ===== */
@@ -4667,7 +4675,7 @@ body.skull-mode .screen.active {
 
 .skull-message {
   position: fixed;
-  bottom: 100px;
+  bottom: calc(100px + var(--tabbar-h, 0px));
   left: 50%;
   transform: translateX(-50%) scale(0.8);
   text-align: center;
@@ -4720,7 +4728,7 @@ body:not(:has(#screen-gate.active)):not(:has(#screen-final.active)) .btn-sky {
 
 .btn-back-global {
   position: fixed;
-  bottom: max(env(safe-area-inset-bottom, 16px), 16px);
+  bottom: calc(max(env(safe-area-inset-bottom, 16px), 16px) + var(--tabbar-h, 0px));
   left: 14px;
   display: flex;
   align-items: center;
@@ -5182,6 +5190,7 @@ body:has(#screen-constellation.active) .pet--dead {
   width: 100%;
   height: 100%;
   max-width: min(100vw, 100vh);
+  max-width: min(100vw, 100dvh);
   transform: scale(1) translate(0, 0);
   transform-origin: center center;
   transition: transform 2s cubic-bezier(0.65, 0, 0.35, 1);
@@ -5254,7 +5263,7 @@ body:has(#screen-constellation.active) .pet--dead {
 /* botão flutuante do baralho */
 .btn-deck {
   position: fixed;
-  bottom: max(env(safe-area-inset-bottom, 14px), 14px);
+  bottom: calc(max(env(safe-area-inset-bottom, 14px), 14px) + var(--tabbar-h, 0px));
   right: 14px;
   width: 48px;
   height: 48px;
@@ -5342,8 +5351,8 @@ body:has(#screen-constellation.active) .pet--dead {
   background: rgba(255,255,255,0.15);
   border: 1px solid rgba(255,255,255,0.3);
   color: white;
-  width: 36px;
-  height: 36px;
+  width: 44px; /* alvo de dedo */
+  height: 44px;
   border-radius: 50%;
   font-size: 1rem;
   cursor: pointer;
@@ -5366,6 +5375,7 @@ body:has(#screen-constellation.active) .pet--dead {
 .cr-iframe {
   width: min(500px, 98vw);
   height: min(820px, 94vh);
+  height: min(820px, 94dvh);
   border: none;
   border-radius: 22px;
   background: transparent;
@@ -5762,6 +5772,7 @@ body:has(#screen-constellation.active) .pet--dead {
   font-size: 1rem;
   letter-spacing: 1px;
   border-radius: 50px;
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   pointer-events: auto;
 }
@@ -5876,3 +5887,7 @@ body:has(#screen-sunday.active) .mobile-keyboard { display: none; }
   color: var(--text-soft);
   text-align: center;
 }
+
+
+/* 2.0: cartas e constelação flutuantes saíram da tela (já estão no Mais) */
+#btn-deck, #btn-sky { display: none !important; }

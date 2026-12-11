@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#1a0a2e" />
+  <title>Jogos a dois · Nós 💛</title>
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="icon" href="../../assets/icons/icon.svg" type="image/svg+xml" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Quicksand:wght@500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <script>
+    // dentro do Mais (?embed=1 num iframe)
+    if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.documentElement.classList.add('embed');
+    // aberto direto: antes do lançamento nem aparece — o app.js confere a hora e volta pro site
+    else try { if (!localStorage.getItem('luana_2_0')) document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nada */ }
+  </script>
+  <link rel="stylesheet" href="css/adois.css" />
+  <link rel="modulepreload" href="js/jogos.js" />
+</head>
+<body>
+  <!-- lobby -->
+  <main id="lobby" class="lobby" aria-label="Jogos a dois">
+    <header class="lobby-topo">
+      <h1>Jogos a dois <span aria-hidden="true">🕹️</span></h1>
+      <p>cada um no seu celular, juntinhos</p>
+    </header>
+    <div id="presenca" class="presenca" role="status" aria-live="polite"><span class="ponto"></span><span class="presenca-txt">conectando…</span></div>
+    <section id="geral" class="geral" aria-label="Placar geral"></section>
+    <div id="retomar" class="retomar" hidden></div>
+    <div id="cartoes" class="cartoes"></div>
+  </main>
+
+  <!-- jogo aberto -->
+  <section id="jogo" class="jogo" hidden>
+    <header class="jogo-topo">
+      <button type="button" class="jogo-voltar" id="voltar" aria-label="Voltar para os jogos">←</button>
+      <h1 class="jogo-nome" id="jogo-nome"></h1>
+      <span class="jogo-presenca" id="jogo-presenca"></span>
+    </header>
+    <div class="ausente" id="ausente" hidden></div>
+    <div class="jogo-corpo" id="jogo-corpo"></div>
+  </section>
+
+  <!-- convite chegando / esperando o outro -->
+  <div id="convite" class="convite-fundo" hidden></div>
+
+  <div id="conexao" class="conexao" hidden>reconectando…</div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="confete" class="confete" aria-hidden="true"></div>
+
+  <script type="module" src="../../js/som.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

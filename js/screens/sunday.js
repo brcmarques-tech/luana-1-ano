@@ -4,7 +4,10 @@
 // resolve a promise e o boot normal segue. Visto uma vez, não volta mais.
 //
 // A hora vem do header Date do próprio servidor, então mexer no relógio do
-// celular não libera antes. Sem rede, cai no relógio local.
+// celular não libera antes. Sem rede NÃO libera (js/lancamento.js): fica
+// trancado e pergunta de novo ao servidor.
+
+import { horaConfirmada, sincronizar, agoraParaMostrar } from '../lancamento.js';
 
 export const SUNDAY_UNLOCK = new Date('2026-10-31T23:59:59-03:00').getTime();
 
@@ -22,18 +25,6 @@ const LS_FIRST_ACCESS = 'luana_first_access'; // mesma chave do progress.js
 
 const isLocalHost = ['localhost', '127.0.0.1'].includes(location.hostname);
 
-// diferença servidor − local, em ms
-const fetchClockOffset = async () => {
-  try {
-    const res = await fetch(`${location.pathname}?t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
-    const date = res.headers.get('Date');
-    if (!date) return 0;
-    return new Date(date).getTime() - Date.now();
-  } catch {
-    return 0;
-  }
-};
-
 const pad = (n, len = 2) => String(n).padStart(len, '0');
 
 export const holdUntilSunday = async () => {
@@ -48,8 +39,10 @@ export const holdUntilSunday = async () => {
   const screen = document.getElementById('screen-sunday');
   screen.classList.add('active');
 
-  const offset = forced ? 0 : await fetchClockOffset();
-  const now = () => (forced === 'liberado' ? SUNDAY_UNLOCK : Date.now() + offset);
+  if (!forced) await sincronizar();
+  // decide só pela hora do servidor (null = sem ela ainda); mostra pela melhor estimativa
+  const now = () => (forced === 'liberado' ? SUNDAY_UNLOCK : horaConfirmada());
+  const mostrar = () => (forced === 'liberado' ? SUNDAY_UNLOCK : agoraParaMostrar());
 
   const waitingEl = document.getElementById('sunday-waiting');
   const readyEl   = document.getElementById('sunday-ready');
@@ -92,7 +85,8 @@ export const holdUntilSunday = async () => {
       if (!released) goToSong(songIdx + 1);
     });
 
-    const unlockEvents = ['pointerdown', 'keydown', 'touchstart'];
+    // no celular o gesto que libera som é o dedo soltando (touchend/click)
+    const unlockEvents = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
     const stopUnlock = () => unlockEvents.forEach((ev) => document.removeEventListener(ev, startSong));
     const startSong = (e) => {
       if (released) return;
@@ -114,9 +108,12 @@ export const holdUntilSunday = async () => {
 
     const stopSong = () => {
       unlockEvents.forEach((ev) => document.removeEventListener(ev, startSong));
+      // conta os passos: no iPhone o volume é só leitura (fica 1), então
+      // esperar song.volume chegar a 0 nunca pararia a música por cima do vídeo
+      let passos = 0;
       const fade = setInterval(() => {
         song.volume = Math.max(0, song.volume - 0.05);
-        if (song.volume === 0) { clearInterval(fade); song.pause(); }
+        if (song.volume === 0 || ++passos >= 10) { clearInterval(fade); song.pause(); }
       }, 60);
     };
 
@@ -140,8 +137,10 @@ export const holdUntilSunday = async () => {
     };
 
     const tick = () => {
-      const diff = SUNDAY_UNLOCK - now();
-      if (diff <= 0 && forced !== 'travado') { showReady(); return; }
+      const t = now();
+      if (t == null) sincronizar(); // sem hora do servidor: pergunta de novo (uma por vez)
+      if (t != null && SUNDAY_UNLOCK - t <= 0 && forced !== 'travado') { showReady(); return; }
+      const diff = SUNDAY_UNLOCK - (t ?? mostrar());
       const d = Math.max(diff, 0);
       document.getElementById('sd-days').textContent  = pad(Math.floor(d / 86400000));
       document.getElementById('sd-hours').textContent = pad(Math.floor((d % 86400000) / 3600000));

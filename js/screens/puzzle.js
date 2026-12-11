@@ -220,7 +220,7 @@ const setupBoard = () => {
       <p class="puzzle-sub">${PUZZLE.sub}</p>
       <div class="puzzle-stats">
         <span class="puzzle-stat">jogadas: <strong id="puzzle-moves">0</strong></span>
-        <button class="puzzle-restart" id="puzzle-restart" type="button">↻</button>
+        <button class="puzzle-restart" id="puzzle-restart" type="button" aria-label="embaralhar de novo">↻</button>
       </div>
       ${localStorage.getItem(PUZZLE_DONE_KEY) ? '<button id="puzzle-skip" class="btn-skip" type="button">pular jogo →</button>' : '<button id="puzzle-skip" class="btn-skip" type="button" hidden>pular jogo →</button>'}
     </header>

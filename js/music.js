@@ -6,7 +6,12 @@ const AUDIO_BASE = 'assets/audio';
 // atribuições fixas — lidas do content-override (admin) ou fallback em MUSIC_DEFAULTS
 const TRACK_MAP = applyOverride('music', MUSIC_DEFAULTS);
 
-const resolveKey = (key) => TRACK_MAP[key] ?? key;
+// "Céu Azul" saiu do app (pedido do Bruno): nem por override do admin ela volta
+const FORA = new Set(['ceu-azul']);
+const resolveKey = (key) => {
+  const f = TRACK_MAP[key] ?? key;
+  return FORA.has(f) ? (FORA.has(MUSIC_DEFAULTS[key]) ? 'beautiful-things' : MUSIC_DEFAULTS[key] ?? 'beautiful-things') : f;
+};
 
 export const resolvedTrack = resolveKey;
 
@@ -20,9 +25,16 @@ const FADE_MS = 1400;
 
 const _fadeTimers = new Map();
 
+// iPhone: o volume de <audio> é só leitura (fica sempre 1). Lá o fade não existe,
+// então a troca é seca — senão as duas músicas tocam no máximo juntas até a pausa.
+const VOL_FIXO = (() => {
+  try { const a = new Audio(); a.volume = 0.5; return a.volume !== 0.5; } catch { return false; }
+})();
+
 const fadeVolume = (el, from, to, ms, onDone) => {
   const existing = _fadeTimers.get(el);
   if (existing !== undefined) clearInterval(existing);
+  if (VOL_FIXO) { _fadeTimers.delete(el); el.volume = to; onDone?.(); return; }
 
   const steps = 20;
   const stepMs = ms / steps;

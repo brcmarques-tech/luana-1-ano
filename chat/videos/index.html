@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a0a2e" />
+  <title>Vídeos do app · Nós 💛</title>
+  <link rel="icon" href="../../assets/icons/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Quicksand:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <script>
+    // dentro do app (iframe do Mais): sem "← voltar" próprio
+    if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.documentElement.classList.add('embed');
+    // aberto direto antes do lançamento: nem aparece (o script confere a hora e volta pro site)
+    else try { if (!localStorage.getItem('luana_2_0')) document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nada */ }
+  </script>
+  <style>
+    :root {
+      --bg: #1a0a2e; --bg-soft: #2a1448; --pink: #ff5e8a; --pink-dark: #e0436e;
+      --yellow: #ffd93d; --text: #fff; --text-soft: #e0d5f0;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Quicksand, system-ui, sans-serif; }
+    body { min-height: 100dvh; padding: 0 16px calc(24px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+    .top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px;
+      padding: calc(14px + env(safe-area-inset-top)) 0 12px; background: linear-gradient(var(--bg) 75%, transparent); }
+    .top a { color: var(--text-soft); text-decoration: none; font-weight: 700; font-size: 15px; padding: 6px 0; }
+    .embed .top a { display: none; }
+    /* dentro do Mais a barra de cima já diz "← Vídeos": sem o título repetido */
+    .embed .top { display: none; }
+    .embed .sub { margin-top: 14px; }
+    h1 { margin: 0; font-family: Caveat, cursive; font-size: 34px; color: var(--yellow); line-height: 1; }
+    .sub { margin: 0 0 18px; color: var(--text-soft); font-size: 14px; }
+    .lista { display: grid; gap: 16px; }
+    .card { display: block; width: 100%; padding: 0; border: 0; text-align: left; color: inherit; font: inherit;
+      background: var(--bg-soft); border-radius: 18px; overflow: hidden; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0,0,0,.35); transition: transform .15s; }
+    .card:active { transform: scale(.98); }
+    .capa { position: relative; aspect-ratio: 16 / 10; background: #000 center 25% / cover no-repeat; }
+    .capa::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(26,10,46,.85)); }
+    .play { position: absolute; z-index: 1; left: 50%; top: 50%; translate: -50% -50%; width: 62px; height: 62px;
+      border-radius: 50%; background: rgba(255,94,138,.92); display: grid; place-items: center; font-size: 24px;
+      box-shadow: 0 0 0 8px rgba(255,94,138,.25); }
+    .dur { position: absolute; z-index: 1; right: 12px; bottom: 10px; font-size: 13px; font-weight: 700;
+      background: rgba(0,0,0,.55); padding: 3px 8px; border-radius: 99px; }
+    .info { padding: 14px 16px 16px; }
+    .info h2 { margin: 0 0 2px; font-family: Caveat, cursive; font-size: 28px; color: var(--yellow); line-height: 1.1; }
+    .data { font-size: 13px; color: var(--pink); font-weight: 700; margin-bottom: 8px; }
+    .desc { margin: 0; color: var(--text-soft); font-size: 15px; line-height: 1.45; }
+    .card.trancado { cursor: default; }
+    .card.trancado .capa { filter: blur(14px) brightness(.55); }
+    .card.trancado .play { background: rgba(255,217,61,.92); color: var(--bg); box-shadow: 0 0 0 8px rgba(255,217,61,.2); }
+    .card.trancado .play, .card.trancado .dur { filter: none; }
+    .tranca { position: relative; }
+    .tranca .aviso { position: absolute; z-index: 1; left: 0; right: 0; top: 50%; translate: 0 34px; text-align: center;
+      font-weight: 700; font-size: 14px; color: var(--yellow); text-shadow: 0 1px 6px #000; }
+    /* player em tela cheia */
+    .player { position: fixed; inset: 0; z-index: 10; background: #000; display: none; align-items: center; justify-content: center; }
+    .player.on { display: flex; }
+    .player video { width: 100%; height: 100%; object-fit: contain; }
+    .fechar { position: absolute; z-index: 1; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px;
+      border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 22px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a href="../" aria-label="Voltar">←</a>
+    <h1>Vídeos do app 🎬</h1>
+  </header>
+  <p class="sub">os vídeos que eu fiz pra você, pra rever quando quiser 💛</p>
+  <main class="lista" id="lista"></main>
+
+  <div class="player" id="player" role="dialog" aria-label="Vídeo">
+    <video id="video" controls playsinline preload="none"></video>
+    <button class="fechar" id="fechar" aria-label="Fechar">✕</button>
+  </div>
+
+  <script type="module" src="../../js/som.js"></script>
+  <script type="module">
+    import { liberado, agoraServidor } from '../../js/lancamento.js';
+
+    // a lista da biblioteca: o mais novo primeiro. "abre" = só toca a partir dessa hora (hora do servidor)
+    const VIDEOS = [
+      {
+        id: 'nossa-virada',
+        titulo: 'Nossa virada 2026 → 2027',
+        data: '01/01/2027',
+        src: '../../virada/video/nossa-virada.mp4',
+        capa: 'capas/nossa-virada.webp',
+        dur: 58,
+        desc: 'O nosso 2026 inteiro em um minuto: a champanhe na porta, o carnaval, os nossos jogos apocalípticos de sobrevivência, os joguinhos fantásticos de aventura e os nossos bichos. Feito pra virada.',
+        abre: new Date('2027-01-01T00:00:00-03:00').getTime(),
+      },
+      {
+        id: 'domingo',
+        titulo: 'Quando eu fui pra São Paulo',
+        data: 'novembro de 2026',
+        src: '../../assets/video/domingo-v2.mp4',
+        capa: 'capas/domingo.webp',
+        dur: 289,
+        desc: 'O vídeo que eu gravei quando fui pra SP, e que destravou o app naquele domingo. Ficou guardado aqui pra você rever quando der saudade.',
+      },
+      {
+        id: 'mensagem-final',
+        titulo: 'Nosso primeiro ano',
+        data: '17/06/2026',
+        src: '../../assets/video/mensagem-final.mp4',
+        capa: 'capas/mensagem-final.webp',
+        dur: 198,
+        desc: 'As minhas palavras do fim do site de 1 ano de namoro: o vídeo que fechava toda a nossa história até ali.',
+      },
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const embed = document.documentElement.classList.contains('embed');
+    const paraPai = (msg) => { try { window.parent.postMessage(msg, location.origin); } catch { /* nada */ } };
+    if (!embed && !(await liberado())) { location.replace('/'); }
+    document.documentElement.style.visibility = '';
+
+    // hora do SERVIDOR; sem ela (sem rede) o que tem hora fica trancado e tenta de novo
+    let agora = await agoraServidor().catch(() => null);
+
+    const desenhar = () => { $('lista').innerHTML = VIDEOS.map((v) => {
+      const trancado = v.abre && (agora == null || agora < v.abre);
+      return `
+        <button class="card${trancado ? ' trancado' : ''}" data-id="${v.id}" ${trancado ? 'aria-disabled="true"' : ''}>
+          <div class="tranca">
+            <div class="capa" style="background-image:url('${v.capa}')"></div>
+            <span class="play">${trancado ? '🔒' : '▶'}</span>
+            <span class="dur">${mmss(v.dur)}</span>
+            ${trancado ? '<span class="aviso">abre na virada 🎆</span>' : ''}
+          </div>
+          <div class="info">
+            <h2>${esc(v.titulo)}</h2>
+            <div class="data">${esc(v.data)}</div>
+            <p class="desc">${esc(v.desc)}</p>
+          </div>
+        </button>`;
+    }).join(''); };
+    desenhar();
+    // algum trancado: confere de novo com o servidor de tempos em tempos (destrava sozinho na hora)
+    const reconferir = async () => {
+      if (!VIDEOS.some((v) => v.abre && (agora == null || agora < v.abre))) return;
+      const antes = agora;
+      agora = await agoraServidor().catch(() => null);
+      if (agora != null && antes != null && VIDEOS.some((v) => v.abre && antes < v.abre && agora >= v.abre)) desenhar();
+      else if (antes == null && agora != null) desenhar();
+      setTimeout(reconferir, agora == null ? 20e3 : 30e3);
+    };
+    setTimeout(reconferir, agora == null ? 20e3 : 30e3);
+
+    const video = $('video');
+    const player = $('player');
+    const fechar = () => {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      player.classList.remove('on');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+
+    $('lista').addEventListener('click', (e) => {
+      const card = e.target.closest('.card');
+      if (!card || card.classList.contains('trancado')) return;
+      const v = VIDEOS.find((x) => x.id === card.dataset.id);
+      video.src = v.src;
+      video.poster = v.capa;
+      player.classList.add('on');
+      player.requestFullscreen?.().catch(() => {});
+      video.play().catch(() => {});
+      // dentro do app (iframe do Mais): o site cuida do voltar pela profundidade (nos:depth / nos:pop);
+      // aberto direto: uma entrada no histórico, para o voltar do celular fechar o vídeo
+      if (embed) paraPai({ type: 'nos:depth', depth: 1 });
+      else history.pushState({ video: v.id }, '');
+    });
+    const sair = () => {
+      if (!player.classList.contains('on')) return;
+      fechar();
+      if (embed) paraPai({ type: 'nos:depth', depth: 0 });
+      else if (history.state?.video) history.back();
+    };
+    $('fechar').addEventListener('click', sair);
+    video.addEventListener('ended', sair);
+    addEventListener('popstate', () => { if (player.classList.contains('on')) fechar(); });
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || e.source !== window.parent) return;
+      if (e.data?.type === 'nos:pop' && player.classList.contains('on')) { fechar(); paraPai({ type: 'nos:depth', depth: 0 }); }
+    });
+  </script>
+</body>
+</html>

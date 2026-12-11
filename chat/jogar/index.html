@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a0a2e" />
+  <title>Jogos · Nós 💛</title>
+  <link rel="icon" href="../../assets/icons/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Quicksand:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <script>
+    if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.documentElement.classList.add('embed');
+    else try { if (!localStorage.getItem('luana_2_0')) document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nada */ }
+  </script>
+  <style>
+    :root { --bg: #1a0a2e; --bg-soft: #2a1448; --pink: #ff5e8a; --yellow: #ffd93d; --text: #fff; --text-soft: #e0d5f0; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Quicksand, system-ui, sans-serif; overflow: hidden; }
+    body { display: flex; flex-direction: column; height: 100dvh; }
+    .top { flex: none; padding: calc(12px + env(safe-area-inset-top)) 14px 10px; display: flex; align-items: center; gap: 10px; }
+    .top a { color: var(--text-soft); text-decoration: none; font-weight: 700; padding: 6px 0; }
+    .embed .top a { display: none; }
+    /* dentro do Mais a barra de cima já diz "← Jogos": sem o título repetido */
+    .embed .top { display: none; }
+    .embed .abas { margin-top: 10px; }
+    h1 { margin: 0; font-family: Caveat, cursive; font-size: 32px; color: var(--yellow); line-height: 1; }
+    .abas { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 12px 10px; padding: 4px;
+      background: var(--bg-soft); border-radius: 16px; }
+    .abas button { border: 0; border-radius: 12px; padding: 9px 4px; background: transparent; color: var(--text-soft);
+      font: 700 13px Quicksand, sans-serif; line-height: 1.15; cursor: pointer; transition: background .15s, color .15s; }
+    .abas button span { display: block; font-size: 20px; margin-bottom: 2px; }
+    .abas button[aria-selected="true"] { background: var(--pink); color: #fff; box-shadow: 0 4px 14px rgba(255,94,138,.35); }
+    .palco { position: relative; flex: 1; min-height: 0; }
+    .palco iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+    .palco iframe[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a href="../mais/" aria-label="Voltar">←</a>
+    <h1>Jogos 🎮</h1>
+  </header>
+  <nav class="abas" role="tablist" aria-label="Tipos de jogo">
+    <button type="button" role="tab" data-sec="jogamos"><span>🎮</span>Os que jogamos</button>
+    <button type="button" role="tab" data-sec="adois"><span>🕹️</span>Jogar a dois</button>
+    <button type="button" role="tab" data-sec="jogos"><span>🧩</span>Joguinhos</button>
+  </nav>
+  <main class="palco" id="palco"></main>
+
+  <script type="module" src="../../js/som.js"></script>
+  <script type="module">
+    // Jogos: uma porta só no Mais, com as 3 partes dentro (cada uma é a página que já existe, num quadro).
+    // Embutida no Mais: repassa o protocolo das abas (nos:depth/keyboard/tab/home sobem; nos:pop/visible descem).
+    import { liberado } from '../../js/lancamento.js';
+
+    const EMBED = document.documentElement.classList.contains('embed');
+    if (!EMBED && !(await liberado())) location.replace('/');
+    document.documentElement.style.visibility = '';
+
+    const SECOES = {
+      jogamos: '/chat/jogamos/?embed=1',
+      adois: '/chat/adois/?embed=1',
+      jogos: '/chat/jogos/?embed=1',
+    };
+    const params = new URLSearchParams(location.search);
+    const paraPai = (msg) => { try { window.parent.postMessage(msg, location.origin); } catch { /* nada */ } };
+    const palco = document.getElementById('palco');
+    const quadros = {};
+    const prof = {};
+    let atual = null;
+
+    function abrir(sec) {
+      if (!SECOES[sec]) sec = 'jogamos';
+      if (sec === atual) return;
+      atual = sec;
+      try { sessionStorage.setItem('nos.jogar.sec', sec); } catch { /* nada */ }
+      document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sec === sec)));
+      if (!quadros[sec]) {
+        const f = document.createElement('iframe');
+        f.src = SECOES[sec];
+        f.title = sec;
+        f.allow = 'fullscreen; autoplay'; // "vibrate" não existe na Permissions Policy (aviso no console)
+        palco.append(f);
+        quadros[sec] = f;
+      }
+      for (const [k, f] of Object.entries(quadros)) {
+        f.hidden = k !== sec;
+        try { f.contentWindow?.postMessage({ type: 'nos:visible', visible: k === sec && !document.hidden }, location.origin); } catch { /* nada */ }
+      }
+      if (EMBED) paraPai({ type: 'nos:depth', depth: prof[sec] || 0 });
+    }
+
+    document.querySelector('.abas').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-sec]');
+      if (b) abrir(b.dataset.sec);
+    });
+
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin) return;
+      const d = e.data || {};
+      if (e.source === window.parent) {
+        // do Mais/site para a parte aberta
+        if (d.type === 'nos:abrir' && d.sec) { abrir(d.sec); return; }
+        if (atual && (d.type === 'nos:pop' || d.type === 'nos:visible')) {
+          try { quadros[atual].contentWindow.postMessage(d, location.origin); } catch { /* nada */ }
+        }
+        return;
+      }
+      // de uma das partes para cima
+      const sec = Object.keys(quadros).find((k) => quadros[k].contentWindow === e.source);
+      if (!sec) return;
+      if (d.type === 'nos:depth') {
+        prof[sec] = Math.max(0, d.depth | 0);
+        if (sec === atual && EMBED) paraPai({ type: 'nos:depth', depth: prof[sec] });
+        return;
+      }
+      if (EMBED && sec === atual && ['nos:keyboard', 'nos:tab', 'nos:home', 'nos:unread'].includes(d.type)) paraPai(d);
+    });
+
+    let inicial = params.get('sec');
+    if (!inicial) try { inicial = sessionStorage.getItem('nos.jogar.sec'); } catch { /* nada */ }
+    abrir(inicial || 'jogamos');
+  </script>
+</body>
+</html>

@@ -1,0 +1,195 @@
+/* =====================================================
+   CASCA DO APP — barra de abas embaixo (js/app-tabs.js)
+   Início = o site · Conversa / Mapa / Linha do tempo / Mais = iframes
+   Só carregado a partir do lançamento (js/lancamento.js).
+   ===================================================== */
+
+/* tudo que é fixo embaixo no site sobe essa altura (styles.css usa var(--tabbar-h, 0px)) */
+html.has-tabbar {
+  --tabbar-base: 58px;
+  --tabbar-h: calc(var(--tabbar-base) + env(safe-area-inset-bottom, 0px));
+}
+html.has-tabbar.tabbar-off { --tabbar-h: 0px; }
+
+.app-tabbar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 260; /* acima dos botões/toasts do site, abaixo dos painéis de tela cheia */
+  height: calc(58px + env(safe-area-inset-bottom, 0px));
+  padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
+  display: flex;
+  justify-content: center;
+  background: rgba(26, 10, 46, 0.95);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  transition: transform 0.18s ease, visibility 0s;
+  font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
+}
+html.tab-on .app-tabbar { z-index: 10060; } /* por cima das abas (iframes) */
+html.tabbar-off .app-tabbar {
+  transform: translateY(100%);
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.18s ease, visibility 0s 0.18s;
+}
+.app-tab {
+  flex: 1 1 0;
+  max-width: 128px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: rgba(224, 213, 240, 0.62);
+  text-decoration: none;
+  font: 600 11.5px/1.1 'Quicksand', system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.01em;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.app-tab-ico {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 30px;
+  border-radius: 15px;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.app-tab svg {
+  width: 23px; height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app-tab.on { color: #ff5e8a; font-weight: 700; }
+.app-tab.on .app-tab-ico { background: rgba(255, 94, 138, 0.17); }
+.app-tab.on svg { fill: rgba(255, 94, 138, 0.22); stroke-width: 2.1; }
+.app-tab:active .app-tab-ico { transform: scale(0.9); }
+.app-tab:focus-visible { outline: none; }
+.app-tab:focus-visible .app-tab-ico { outline: 2px solid #ffd93d; outline-offset: 1px; }
+.app-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-tab-badge {
+  position: absolute;
+  top: -4px; left: 33px;
+  min-width: 19px; height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #ff5e8a;
+  color: #fff;
+  font: 700 11px/19px 'Quicksand', system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 0 0 2px #1a0a2e;
+}
+.app-tab-badge[hidden] { display: none; }
+.app-tab-badge.ping { animation: app-badge-ping 0.6s ease; }
+@keyframes app-badge-ping { 35% { transform: scale(1.3); } 65% { transform: scale(0.92); } }
+
+.app-frames {
+  position: fixed;
+  left: 0; top: 0;
+  width: 100%;
+  height: calc(100% - var(--tabbar-h, 0px));
+  z-index: 10050; /* por cima de tudo do site, inclusive o aviso de paisagem */
+  background: #1a0a2e;
+  visibility: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+html.tab-on .app-frames { visibility: visible; pointer-events: auto; }
+/* no iPhone o env(safe-area-*) dentro de iframe é 0: quem desconta o notch/ilha
+   (app instalado, status bar translúcida) é a casca — a faixa fica com o fundo do app */
+.app-frames iframe {
+  position: absolute;
+  left: 0; top: env(safe-area-inset-top, 0px);
+  width: 100%; height: calc(100% - env(safe-area-inset-top, 0px));
+  border: 0;
+  display: block;
+  background: #1a0a2e;
+  visibility: hidden;
+}
+html.tab-on .app-frames iframe.on { visibility: visible; }
+
+/* ===== entrada (primeira vez / virada do ano ao vivo) ===== */
+html.tabbar-intro #app { transition: height 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.app-tabbar.intro { animation: app-bar-in 0.75s cubic-bezier(0.2, 0.9, 0.25, 1.12) both; }
+.app-tabbar.intro .app-tab { animation: app-tab-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; animation-delay: calc(0.3s + var(--i, 0) * 0.09s); }
+.app-tabbar.intro::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ffd93d, #ff5e8a, transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: app-bar-shine 1.6s 0.5s ease-in-out both;
+  pointer-events: none;
+}
+.app-tabs-hello {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-h, 58px) + 84px); /* acima do ⌨️ e do baralho */
+  z-index: 10070;
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff5e8a, #e0436e);
+  color: #fff;
+  font: 700 14px/1.2 'Quicksand', system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 8px 26px rgba(224, 67, 110, 0.5);
+  pointer-events: none;
+  animation: app-hello 4.2s 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+/* voltar do Android na raiz do Início: "toque de novo pra sair" (2 s) */
+.app-tabs-sair {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-h, 58px) + 84px);
+  z-index: 10070;
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(26, 10, 46, 0.94);
+  border: 1px solid rgba(255, 217, 61, 0.45);
+  color: #fff;
+  font: 700 14px/1.2 'Quicksand', system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: app-sair 0.18s ease-out both;
+}
+@keyframes app-sair { from { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes app-bar-in {
+  0% { transform: translateY(110%); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes app-tab-pop {
+  0% { transform: translateY(14px) scale(0.6); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes app-bar-shine {
+  0% { background-position: -60% 0; opacity: 1; }
+  100% { background-position: 160% 0; opacity: 0.2; }
+}
+@keyframes app-hello {
+  0% { transform: translate(-50%, 16px) scale(0.85); opacity: 0; }
+  12% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  85% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, 8px) scale(0.95); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-tabbar, .app-tabbar.intro, .app-tabbar.intro .app-tab, html.tabbar-intro #app { transition: none; animation: none; }
+  .app-tabbar.intro::before { display: none; }
+  .app-tabs-hello { animation-duration: 0.01s; animation-delay: 4s; }
+}
+
+
+/* "Linha do tempo" é o rótulo mais comprido: ganha um pouco mais de largura */
+.app-tab[data-tab="linha"] { flex-grow: 1.4; max-width: 150px; }
+@media (max-width: 360px) { .app-tab { font-size: 10.5px; } .app-tab-ico { width: 50px; } }

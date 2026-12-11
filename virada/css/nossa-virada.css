@@ -1,0 +1,103 @@
+/* Nossa virada — palco fixo 1080x1920 (o JS escala para caber na janela na prévia) */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+
+#palco {
+  position: absolute; left: 0; top: 0;
+  width: 1080px; height: 1920px;
+  overflow: hidden; background: #07040f;
+  transform-origin: 0 0;
+  font-family: Quicksand, sans-serif;
+}
+#palco > *, #camera > * { position: absolute; left: 0; top: 0; }
+#camera, #cenas { width: 1080px; height: 1920px; }
+
+.cena { position: absolute; inset: 0; width: 1080px; height: 1920px; overflow: hidden; visibility: hidden; }
+.cena img {
+  position: absolute; left: 0; top: 0;
+  width: 768px; height: 1344px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.cena .frente {
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+
+#ceu, #part, #fogos { width: 1080px; height: 1920px; }
+#ceu { visibility: hidden; }
+#fogos { mix-blend-mode: screen; }
+#bloom {
+  width: 1080px; height: 1920px;
+  filter: blur(14px) brightness(1.5);
+  mix-blend-mode: screen; opacity: 0.6;
+}
+
+#lembranca { width: 1080px; height: 1920px; pointer-events: none; }
+#grao { width: 1080px; height: 1920px; mix-blend-mode: overlay; opacity: 0.16; }
+#vazamento { position: absolute; inset: 0; mix-blend-mode: screen; }
+#vinheta {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 75% 62% at 50% 50%, rgba(0,0,0,0) 55%, rgba(20,8,4,0.6) 100%);
+}
+
+#espuma { width: 1080px; height: 1920px; }
+#luz, #flash, #preto { width: 1080px; height: 1920px; pointer-events: none; }
+#flash { background: #fff; opacity: 0; }
+#preto { background: #000; opacity: 0; }
+
+#degrade-topo {
+  width: 1080px; height: 760px;
+  background: linear-gradient(to bottom, rgba(8,4,16,0.62) 0%, rgba(8,4,16,0.34) 55%, rgba(8,4,16,0) 100%);
+  opacity: 0;
+}
+#palco #degrade-base {
+  top: 870px; width: 1080px; height: 1050px;
+  background: linear-gradient(to top, rgba(6,3,14,0.82) 0%, rgba(6,3,14,0.55) 45%, rgba(6,3,14,0) 100%);
+  opacity: 0;
+}
+
+#textos { width: 1080px; height: 1920px; }
+.legenda {
+  position: absolute; left: 90px; width: 900px;
+  text-align: center; color: #fff8ec;
+}
+.legenda .sup {
+  font-family: Quicksand, sans-serif; font-weight: 700;
+  font-size: 40px; letter-spacing: 0.32em; text-transform: lowercase;
+  color: #ffd98a;
+  text-shadow: 0 2px 14px rgba(0,0,0,0.75), 0 0 30px rgba(0,0,0,0.4);
+  margin-bottom: 4px;
+}
+.legenda .tit {
+  font-family: Caveat, cursive; font-weight: 700;
+  font-size: 128px; line-height: 0.98;
+  text-shadow: 0 4px 22px rgba(0,0,0,0.7), 0 0 44px rgba(255,170,90,0.35);
+}
+.legenda .sub {
+  font-family: Quicksand, sans-serif; font-weight: 600;
+  font-size: 44px; line-height: 1.3; margin-top: 14px;
+  text-shadow: 0 2px 14px rgba(0,0,0,0.85);
+}
+.legenda .linha { display: block; white-space: nowrap; }
+.legenda .ch { display: inline-block; white-space: pre; will-change: transform, opacity, filter; }
+.legenda.grande .tit { font-size: 170px; }
+.legenda.media .tit { font-size: 116px; }
+.legenda.final .tit {
+  font-size: 158px; color: #ffe6a8;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.7), 0 0 34px rgba(255,150,120,0.6), 0 0 70px rgba(255,190,90,0.35);
+}
+
+#contagem { width: 1080px; height: 1920px; opacity: 0; }
+#ct-num {
+  position: absolute; left: 0; top: 520px; width: 1080px; height: 640px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: Quicksand, sans-serif; font-weight: 700; font-size: 560px; line-height: 1;
+  background: linear-gradient(180deg, #fff6d8 0%, #ffd27a 45%, #ff9fb8 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 40px rgba(255,190,100,0.75)) drop-shadow(0 8px 30px rgba(0,0,0,0.6));
+}
+#ct-anel {
+  position: absolute; left: 540px; top: 840px; width: 10px; height: 10px;
+  border-radius: 50%; border: 6px solid rgba(255,214,140,0.9);
+  box-shadow: 0 0 40px rgba(255,200,120,0.8), inset 0 0 40px rgba(255,200,120,0.5);
+}

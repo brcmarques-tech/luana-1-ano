@@ -1,1 +1,16 @@
-{}
+{
+  "name": "Nós 💛",
+  "short_name": "Nós",
+  "description": "O nosso cantinho pra conversar.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#1a0a2e",
+  "background_color": "#1a0a2e",
+  "icons": [
+    { "src": "../assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

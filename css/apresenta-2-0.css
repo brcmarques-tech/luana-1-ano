@@ -1,0 +1,190 @@
+/* =====================================================
+   APRESENTAÇÃO DO APP 2.0 (js/apresenta-2-0.js)
+   Uma vez por aparelho, por cima de tudo: logo de partículas → frase →
+   a barra de abas sobe e cada aba acende num holofote → "bem-vinda".
+   ===================================================== */
+
+.ap {
+  position: fixed;
+  inset: 0;
+  z-index: 10200; /* acima das abas (10050), da barra (10060) e do aviso (10070) */
+  color: #fff;
+  font-family: 'Quicksand', system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+/* fundo escuro das cenas 1, 2 e 4 (na cena 3 quem escurece é o holofote) */
+.ap-fundo {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 80% at 50% 40%, #2a1448 0%, #1a0a2e 55%, #0d0518 100%);
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.ap.ap-escuro .ap-fundo { opacity: 1; }
+
+.ap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ap canvas.ap-nitido { opacity: 0; transition: opacity 0.9s ease; }
+.ap canvas.ap-nitido.ap-ve { opacity: 1; }
+
+/* logo de partículas + "versão 2.0": sobe um pouco na cena 2 */
+.ap-logo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: transform 1.1s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.6s ease;
+  will-change: transform;
+}
+.ap-logo.ap-sobe { transform: translateY(-12vh) scale(0.82); }
+.ap-logo.ap-sai { opacity: 0; }
+.ap-versao {
+  position: absolute;
+  left: 0; right: 0;
+  text-align: center;
+  font: 700 34px/1 'Caveat', cursive;
+  color: #ffd93d;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 18px rgba(255, 217, 61, 0.45);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ap-versao.ap-ve { opacity: 1; transform: none; }
+
+/* frases grandes (cenas 2 e 4) */
+.ap-frase {
+  position: absolute;
+  left: 24px; right: 24px;
+  top: 56%;
+  margin: 0;
+  text-align: center;
+  font: 700 clamp(30px, 9vw, 44px)/1.15 'Caveat', cursive;
+  color: #fff;
+  text-shadow: 0 2px 22px rgba(255, 94, 138, 0.45);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.8s ease, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+.ap-frase.ap-ve { opacity: 1; transform: none; }
+.ap-frase .ap-palavra { display: inline-block; opacity: 0; transform: translateY(8px); transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); transition-delay: var(--d, 0s); }
+.ap-frase.ap-ve .ap-palavra { opacity: 1; transform: none; }
+.ap-frase.ap-final { top: 50%; transform: translateY(-50%) scale(0.92); font-size: clamp(36px, 11vw, 54px); color: #ffd93d; text-shadow: 0 0 26px rgba(255, 217, 61, 0.5); }
+.ap-frase.ap-final.ap-ve { transform: translateY(-50%); }
+.ap-frase.ap-final small { display: block; margin-top: 10px; font: 600 15px/1.4 'Quicksand', system-ui, sans-serif; color: #e0d5f0; text-shadow: none; }
+
+/* holofote: um recorte arredondado; a sombra gigante escurece o resto */
+.ap-holofote {
+  position: fixed;
+  left: 0; top: 0;
+  width: 10px; height: 10px;
+  border-radius: 18px;
+  box-shadow: 0 0 0 200vmax rgba(10, 4, 22, 0.8), 0 0 22px 4px rgba(255, 217, 61, 0.55), inset 0 0 0 1.5px rgba(255, 217, 61, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 10190; /* abaixo da camada de texto (.ap), acima da barra */
+  transition: transform 0.55s cubic-bezier(0.3, 0.8, 0.25, 1), width 0.55s cubic-bezier(0.3, 0.8, 0.25, 1), height 0.55s cubic-bezier(0.3, 0.8, 0.25, 1), opacity 0.6s ease;
+  will-change: transform;
+}
+.ap-holofote.ap-ve { opacity: 1; }
+
+/* legenda de cada aba, logo acima da barra, com a setinha apontando a aba */
+.ap-legenda {
+  position: absolute;
+  left: 16px; right: 16px;
+  bottom: calc(var(--ap-barra, 58px) + 26px);
+  margin: 0 auto;
+  max-width: 340px;
+  padding: 14px 18px 15px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(58, 26, 96, 0.96), rgba(36, 14, 64, 0.96));
+  border: 1px solid rgba(255, 217, 61, 0.28);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  pointer-events: none;
+}
+.ap-legenda.ap-ve { opacity: 1; transform: none; }
+.ap-legenda b { display: block; font: 700 30px/1 'Caveat', cursive; color: #ffd93d; margin-bottom: 4px; }
+.ap-legenda span { display: block; font: 600 16px/1.35 'Quicksand', system-ui, sans-serif; color: #fff; }
+.ap-legenda::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: var(--ap-seta, 50%);
+  width: 16px; height: 16px;
+  margin-left: -8px;
+  background: rgb(38, 15, 67);
+  border-right: 1px solid rgba(255, 217, 61, 0.28);
+  border-bottom: 1px solid rgba(255, 217, 61, 0.28);
+  transform: rotate(45deg);
+  transition: left 0.5s cubic-bezier(0.3, 0.8, 0.25, 1);
+}
+
+/* "pular ›" discreto */
+.ap-pular {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+  z-index: 2;
+  padding: 10px 14px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(13, 5, 24, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  color: rgba(224, 213, 240, 0.8);
+  font: 600 14px/1 'Quicksand', system-ui, sans-serif;
+  cursor: pointer;
+  opacity: 0;
+  animation: ap-pular-in 0.6s 1.2s ease both;
+}
+.ap-pular:focus-visible { outline: 2px solid #ffd93d; outline-offset: 2px; }
+@keyframes ap-pular-in { to { opacity: 1; } }
+
+.ap-toque {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  text-align: center;
+  font: 500 12.5px/1 'Quicksand', system-ui, sans-serif;
+  color: rgba(224, 213, 240, 0.45);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+.ap-toque.ap-ve { opacity: 1; }
+
+/* ===== a barra de abas de verdade durante a apresentação ===== */
+html.ap-on .app-tabs-hello { display: none; }
+html.ap-on .app-tabbar { transition: transform 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.08), visibility 0s; }
+html.ap-barra-fora .app-tabbar { transform: translateY(110%); }
+html.ap-on .app-tab { transition: color 0.35s ease, transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4), filter 0.35s ease; }
+html.ap-on .app-tab.ap-acesa { color: #ffd93d; transform: translateY(-3px) scale(1.08); filter: drop-shadow(0 0 8px rgba(255, 217, 61, 0.75)); }
+html.ap-on .app-tab.ap-acesa .app-tab-ico { background: rgba(255, 217, 61, 0.16); }
+html.ap-on .app-tab.ap-acesa svg { fill: rgba(255, 217, 61, 0.25); }
+
+/* ===== versão calma (prefers-reduced-motion) ===== */
+@media (prefers-reduced-motion: reduce) {
+  .ap-logo, .ap-logo.ap-sobe { transform: none; transition: opacity 0.6s ease; }
+  .ap-versao, .ap-frase, .ap-frase .ap-palavra, .ap-legenda { transform: none !important; transition: opacity 0.6s ease; }
+  .ap-frase.ap-final, .ap-frase.ap-final.ap-ve { transform: translateY(-50%) !important; }
+  .ap-holofote { transition: opacity 0.5s ease; }
+  .ap-legenda::after { transition: none; }
+  html.ap-on .app-tabbar { transition: opacity 0.6s ease, visibility 0s; }
+  html.ap-barra-fora .app-tabbar { transform: none; opacity: 0; }
+  html.ap-on .app-tab.ap-acesa { transform: none; }
+}
