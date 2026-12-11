@@ -414,6 +414,9 @@ h1, h2, h3, p { margin: 0; }
 .embed .top-back { display: none; }
 .embed .top-title { text-align: left; padding-left: 4px; }
 .embed .top-me { width: auto; }
+/* dentro do Mais a barra de cima já diz "← Livros": sem o título repetido — fica só a barra das seções */
+.embed .top-title, .embed .top-me { display: none; }
+.embed .top { padding-top: calc(8px + var(--safe-top)); }
 .embed .tabbar {
   position: static; order: 3; flex: 1 0 100%;
   height: auto; padding: 4px; gap: 4px;

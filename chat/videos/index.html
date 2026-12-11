@@ -27,6 +27,9 @@
       padding: calc(14px + env(safe-area-inset-top)) 0 12px; background: linear-gradient(var(--bg) 75%, transparent); }
     .top a { color: var(--text-soft); text-decoration: none; font-weight: 700; font-size: 15px; padding: 6px 0; }
     .embed .top a { display: none; }
+    /* dentro do Mais a barra de cima já diz "← Vídeos": sem o título repetido */
+    .embed .top { display: none; }
+    .embed .sub { margin-top: 14px; }
     h1 { margin: 0; font-family: Caveat, cursive; font-size: 34px; color: var(--yellow); line-height: 1; }
     .sub { margin: 0 0 18px; color: var(--text-soft); font-size: 14px; }
     .lista { display: grid; gap: 16px; }

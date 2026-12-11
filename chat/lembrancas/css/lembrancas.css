@@ -1,6 +1,8 @@
 /* Lembranças — Neste dia (carrossel de memórias) + cápsulas do tempo */
 .abas-lemb { position: sticky; top: calc(55px + var(--safe-top)); z-index: 15; padding: 8px 14px; max-width: 640px; margin: 0 auto; background: linear-gradient(var(--bg) 70%, transparent); }
-.embed .abas-lemb { top: calc(55px + var(--safe-top)); }
+/* dentro do Mais a barra de cima já diz "← Lembranças": sem o título repetido */
+.embed .top { display: none; }
+.embed .abas-lemb { top: 0; }
 .view { padding-top: 4px; }
 .sk-cartao { height: 420px; border-radius: 24px; margin-top: 8px; }
 

@@ -239,3 +239,7 @@ span.roleta-img b { font-size: 22px; }
 .confete { position: fixed; inset: 0; z-index: 150; pointer-events: none; overflow: hidden; }
 .confete i { position: absolute; top: -20px; width: 8px; height: 12px; border-radius: 2px; animation: cai linear forwards; }
 @keyframes cai { to { transform: translate(var(--x), 105vh) rotate(var(--r)); opacity: .9; } }
+
+/* dentro do Mais a barra de cima já diz "← Listas": sem o título repetido */
+.embed .top { display: none; }
+.embed .segs { top: 0; }
