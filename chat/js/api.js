@@ -1,5 +1,6 @@
 // REST da luana-api (/chat/*)
 import { API_URL } from './config.js';
+import { vigiar } from './acordando.js';
 
 let token = null;
 let onUnauthorized = () => {};
@@ -20,14 +21,14 @@ export class ApiError extends Error {
 export async function api(path, { method = 'GET', body } = {}) {
   let res;
   try {
-    res = await fetch(API_URL + path, {
+    res = await vigiar(fetch(API_URL + path, {
       method,
       headers: {
         Authorization: 'Bearer ' + token,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
-    });
+    }));
   } catch {
     throw new ApiError(0, 'sem conexão');
   }
