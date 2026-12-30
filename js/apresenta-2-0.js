@@ -54,16 +54,15 @@ export function apresentar({ go, pedida = null, viaVirada = false } = {}) {
   if (!forcar && jaFoi()) return;
   const noInicio = () => !root.classList.contains('tab-on');
   if (forcar || viaVirada || (!pedida && noInicio())) {
-    if (!forcar) marcar(); // só 1 vez (pedido do Bruno): conta como vista assim que começa, mesmo se fechar/recarregar no meio
-    rodar({ go, destino: viaVirada ? 'conversa' : 'inicio' });
+    // só 1 vez (pedido do Bruno): conta como vista assim que começa (rodar marca), mesmo se fechar/recarregar no meio
+    rodar({ go, destino: viaVirada ? 'conversa' : 'inicio', contar: !forcar });
     return;
   }
   // abriu direto numa aba: fica pra quando ela voltar pro Início
   const mo = new MutationObserver(() => {
     if (!noInicio() || jaFoi()) return;
     mo.disconnect();
-    marcar();
-    rodar({ go, destino: 'inicio' });
+    rodar({ go, destino: 'inicio', contar: true });
   });
   mo.observe(root, { attributes: true, attributeFilter: ['class'] });
 }
@@ -86,6 +85,27 @@ const carregarCss = () => new Promise((resolve) => {
   document.head.appendChild(l);
   setTimeout(resolve, 2500);
 });
+// O site recarrega sozinho quando o service worker troca (js/main.js, 'controllerchange'):
+// na 1ª visita do aparelho e a cada versão nova do sw.js. Se a apresentação começasse
+// antes disso, a recarga cortava ela no 1º segundo e — já contada como vista — ela nunca
+// mais aparecia. Então espera o SW assentar (a tela já está coberta); se a recarga vier,
+// a apresentação começa do zero na página nova.
+const swAssentado = async () => {
+  const sw = navigator.serviceWorker;
+  if (!sw) return;
+  const troca = (ms) => new Promise((r) => {
+    const t = setTimeout(r, ms);
+    sw.addEventListener('controllerchange', () => { clearTimeout(t); setTimeout(r, 3000); }, { once: true }); // a recarga vem em seguida
+  });
+  const prazo = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+  try {
+    if (!sw.controller) { await troca(4000); return; } // 1ª visita: o SW instala e recarrega
+    const reg = await prazo(sw.getRegistration('/'), 1500);
+    if (!reg) return;
+    if (!reg.installing && !reg.waiting) await prazo(reg.update().catch(() => {}), 3500); // tem versão nova do sw.js?
+    if (reg.installing || reg.waiting) await troca(6000);
+  } catch { /* sem SW: segue */ }
+};
 const fontes = () => Promise.race([
   Promise.all([document.fonts?.load('700 100px Caveat'), document.fonts?.load('600 16px Quicksand')]).catch(() => {}),
   new Promise((r) => setTimeout(r, 1500)),
@@ -328,7 +348,7 @@ function criarCeu(canvas, nitido) {
 
 // ===== a apresentação =====
 
-async function rodar({ go, destino }) {
+async function rodar({ go, destino, contar = false }) {
   if (rodando) return;
   rodando = true;
 
@@ -343,7 +363,8 @@ async function rodar({ go, destino }) {
 
   const brilho = somDe('brilho.mp3', 0.9);
   const subida = somDe('subida.mp3', 0.35);
-  await Promise.all([carregarCss(), fontes()]);
+  await Promise.all([carregarCss(), fontes(), swAssentado()]);
+  if (contar) marcar();
 
   ap.style.cssText = '';
   const fundo = el('div', 'ap-fundo');

@@ -65,7 +65,12 @@ const teste = (() => {
 const API = (() => {
   if (!LOCAL) return 'https://luana-api-88aw.onrender.com';
   let porta = new URLSearchParams(location.search).get('api');
-  try { if (!/^\d{2,5}$/.test(porta || '')) porta = sessionStorage.getItem('nos.apiPort'); } catch { /* sem storage */ }
+  // guarda a porta como o chat/js/config.js: as abas (iframes sem ?api=) usam a mesma API.
+  // Sem isso elas caíam na 3003 e, com outra API lá, o 401 apagava o token (só em teste local).
+  try {
+    if (/^\d{2,5}$/.test(porta || '')) sessionStorage.setItem('nos.apiPort', porta);
+    else porta = sessionStorage.getItem('nos.apiPort');
+  } catch { /* sem storage */ }
   return `http://${location.hostname}:${/^\d{2,5}$/.test(porta || '') ? porta : '3003'}`;
 })();
 
