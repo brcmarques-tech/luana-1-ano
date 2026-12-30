@@ -18,7 +18,7 @@
     // aba Mapa do app do site (?embed=1 num iframe): sem "← chat"
     if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.documentElement.classList.add('embed');
     // aberto direto: antes do lançamento (js/lancamento.js) nem aparece — o app.js confere a hora e volta pro site
-    else try { if (!localStorage.getItem('luana_2_0') && !/[?&]mock=1/.test(location.search)) document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nada */ }
+    else try { if (!localStorage.getItem('luana_2_0') && !(/[?&]mock=1/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nada */ }
   </script>
   <link rel="stylesheet" href="css/mapa.css" />
   <link rel="modulepreload" href="js/geo.js" />

@@ -12,7 +12,7 @@ import { liberado } from '/js/lancamento.js';
 
 const qs = new URLSearchParams(location.search);
 const EMBED = qs.get('embed') === '1' && window.parent !== window;
-const MOCK = qs.get('mock') === '1';
+const MOCK = qs.get('mock') === '1' && ['localhost', '127.0.0.1'].includes(location.hostname); // API falsa só em teste local: fora dele ?mock=1 não abre nada (nem antes do lançamento)
 const toParent = (m) => { try { window.parent.postMessage(m, location.origin); } catch { /* nada */ } };
 const $ = (id) => document.getElementById(id);
 

@@ -6,7 +6,7 @@ import { liberado } from '../../../js/lancamento.js';
 
 export { API_URL };
 export const params = new URLSearchParams(location.search);
-export const MOCK = params.get('mock') === '1';
+export const MOCK = params.get('mock') === '1' && ['localhost', '127.0.0.1'].includes(location.hostname); // API falsa só em teste local: fora dele ?mock=1 não abre nada (nem antes do lançamento)
 // dentro do iframe do site (aba do app): sem "← chat", o voltar é do site
 export const EMBED = params.get('embed') === '1' && window.parent !== window;
 

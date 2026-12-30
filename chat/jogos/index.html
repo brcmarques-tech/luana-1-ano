@@ -22,7 +22,7 @@
   </script>
   <script>
     if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.documentElement.classList.add('embed');
-    else try { if (!localStorage.getItem('luana_2_0') && !/[?&]mock=1/.test(location.search)) document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nada */ }
+    else try { if (!localStorage.getItem('luana_2_0') && !(/[?&]mock=1/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) document.documentElement.style.visibility = 'hidden'; } catch (e) { /* nada */ }
   </script>
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />

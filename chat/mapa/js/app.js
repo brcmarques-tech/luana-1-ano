@@ -8,7 +8,7 @@ import { criarAgora } from './agora.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const MOCK = params.get('mock') === '1';
+const MOCK = params.get('mock') === '1' && ['localhost', '127.0.0.1'].includes(location.hostname); // API falsa só em teste local: fora dele ?mock=1 não abre nada (nem antes do lançamento)
 const EMBED = params.get('embed') === '1' && window.parent !== window;
 const T0 = performance.now();
 const DUPLO_MS = 350;

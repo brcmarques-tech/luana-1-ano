@@ -5,7 +5,7 @@ import { API_URL, readToken, store } from '../../js/config.js';
 import { prepareImage, uploadXHR } from '../../js/media.js';
 
 export const params = new URLSearchParams(location.search);
-export const MOCK = params.get('mock') === '1';
+export const MOCK = params.get('mock') === '1' && ['localhost', '127.0.0.1'].includes(location.hostname); // API falsa só em teste local: fora dele ?mock=1 não abre nada (nem antes do lançamento)
 
 export const S = {
   token: null,

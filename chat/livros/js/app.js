@@ -10,7 +10,7 @@ import { liberado } from '../../../js/lancamento.js';
 
 const T0 = performance.now();
 const params = new URLSearchParams(location.search);
-const MOCK = params.get('mock') === '1';
+const MOCK = params.get('mock') === '1' && ['localhost', '127.0.0.1'].includes(location.hostname); // API falsa só em teste local: fora dele ?mock=1 não abre nada (nem antes do lançamento)
 // aba Livros do app do site: o histórico é do site (ver js/app-tabs.js). As
 // telas não empilham entradas no navegador; a pilha fica aqui e o site só sabe
 // a profundidade (nos:depth) e manda voltar (nos:pop).
