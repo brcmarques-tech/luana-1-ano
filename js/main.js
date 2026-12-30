@@ -30,7 +30,6 @@ import { initCard, resetCard } from './screens/card.js';
 import { initFinal } from './screens/final.js';
 import { initPuzzle } from './screens/puzzle.js';
 import { initConstellationScreen } from './screens/constellation.js';
-import { showLockedScreen } from './screens/locked.js';
 // sunday.js (trava do domingo) aposentado: o vídeo foi para chat/videos/
 import { initSkyButton } from './constellation/sky-button.js';
 
@@ -232,11 +231,8 @@ const watchProfilePanel = () => {
 // ===== fluxo principal: sessão válida → init de tudo + gate =====
 // (a trava do domingo acabou em 31/10; o vídeo agora vive só na biblioteca de vídeos)
 
-initSession().then((access) => {
-  if (!access.hasAccess) {
-    showLockedScreen(access.nextUnlock);
-    return;
-  }
+// a trava antiga de 7 dias por aparelho ("até 17 de junho de 2027") saiu: o site abre em qualquer celular, sempre
+initSession().then(() => {
 
   initNav();
   // perfil "Lv.2" do canto saiu no 2.0 (pedido do Bruno); sem HUD, updateHUDForScreen não faz nada
