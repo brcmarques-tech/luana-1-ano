@@ -574,6 +574,11 @@ function mostrarCarta(c) {
   });
   $('carta-ass').textContent = c.assinatura || '';
   $('carta').showModal();
+  // o showModal() põe o foco no "fechar" (lá no fim) e o navegador rola o papel até ele:
+  // a carta abria já no final. Volta pro começo (agora e depois do foco assentar).
+  const papel = $('carta').querySelector('.carta-papel');
+  const topo = () => { papel.scrollTop = 0; };
+  topo(); requestAnimationFrame(topo); setTimeout(topo, 120);
 }
 let abrindoCarta = false;
 $('carta-abrir').addEventListener('click', async () => {

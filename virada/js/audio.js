@@ -29,11 +29,13 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 export function destravar() {
   // iPhone: sem isso o Web Audio fica MUDO com a chave de silencioso ligada
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* sem audioSession */ }
+  liberarPlayers();
   if (destravado && ctx?.state === 'running') { rotearMusica(); tocarPendente(); return; }
   try {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+      // navegador sem Web Audio: ficam sem efeitos, mas a música (<audio>) toca
+      if (!AC) { destravado = true; tocarPendente(); return; }
       ctx = new AC({ latencyHint: 'interactive' });
       mestre = ctx.createDynamicsCompressor(); // segura os picos quando vários booms somam
       mestre.threshold.value = -10;
@@ -50,6 +52,23 @@ export function destravar() {
     carregarEfeitos();
   } catch { /* sem áudio, segue a vida */ }
   tocarPendente();
+}
+
+// iPhone: cada <audio> só toca SOZINHO (a música acabou → começa de novo; a meia-noite)
+// depois de passar por um load()/play() DENTRO de um toque — e a regra vale por elemento.
+// São dois players que se alternam: sem isto o segundo nunca era "tocado" e a música
+// parava no fim da primeira volta (e podia faltar nos fogos) até ela tocar na tela de novo.
+// load() num <audio> ainda sem src não baixa nada; só registra o toque naquele elemento.
+const liberados = new WeakSet();
+function liberarPlayers() {
+  for (const a of players) {
+    if (liberados.has(a)) continue;
+    if (!a.paused) { liberados.add(a); continue; } // já está tocando: liberado
+    if (a.getAttribute('src')) continue; // com música carregada: quem libera é o play() do próprio toque
+    try { a.load(); } catch { /* segue */ }
+    // Safari antigo (sem userActivation): repete a cada toque, não custa nada
+    if (navigator.userActivation?.isActive) liberados.add(a);
+  }
 }
 
 // a música pendente (pedida antes do toque, ou que falhou no play) começa agora.
