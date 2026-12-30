@@ -30,7 +30,7 @@ const fraco = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemo
 const root = document.documentElement;
 
 const ABAS = [
-  ['conversa', 'Conversa', 'aqui é onde eu te falo tudo, a qualquer hora'],
+  ['conversa', 'Conversa', 'aqui é onde eu te falo tudo, a qualquer\u00a0hora'],
   ['mapa', 'Mapa', 'cada lugar que a gente for, guardado com foto'],
   ['linha', 'Linha do tempo', 'todos os nossos meses, desde o primeiro'],
   ['mais', 'Mais', 'e mais: cartas, lembranças, jogos… explora sem pressa'],
@@ -523,7 +523,7 @@ async function rodar({ go, destino, contar = false }) {
     logo.classList.remove('ap-sai', 'ap-sobe');
     versao.remove();
     ceu.soChuva();
-    mostrarFrase('feliz 2027, meu amor. é tudo seu 💛', 'ap-final');
+    mostrarFrase('feliz 2027, meu amor. é\u00a0tudo\u00a0seu 💛', 'ap-final'); // espaços que não quebram: o "é" não fica sozinho no fim da linha
     setTimeout(() => { if (!fim) { ceu.explodir(innerWidth / 2, innerHeight * 0.42); tocar(brilho); } }, 350);
     await espera(3400);
   } finally {
