@@ -565,7 +565,7 @@ async function buscarCarta() {
   return { falhou: true };
 }
 function mostrarCarta(c) {
-  $('carta-titulo').textContent = c.titulo || 'pra você 💛';
+  $('carta-titulo').textContent = c.titulo || 'Luana ❤️';
   $('carta-texto').innerHTML = '';
   String(c.texto).split(/\n\s*\n/).forEach((par) => {
     const p = document.createElement('p');
