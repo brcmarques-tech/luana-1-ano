@@ -601,7 +601,7 @@ function abrirLista() {
     }
     return h + '</div>';
   }).join('');
-  $('folha-lista').innerHTML = html || '<p class="vazio">Ainda nenhum lugar. Toque num país e em "＋ marcar", ou toque 2× num país, 2× num estado e escolha uma cidade 💛</p>';
+  $('folha-lista').innerHTML = html || '<p class="vazio">Ainda nenhum lugar. Toque num país e em "＋&nbsp;marcar", ou toque 2× num país, 2× num estado e escolha uma cidade 💛</p>';
   folha.hidden = false;
   requestAnimationFrame(() => folha.classList.add('aberta'));
   empilhar(() => { folha.classList.remove('aberta'); setTimeout(() => { folha.hidden = true; }, 200); });
