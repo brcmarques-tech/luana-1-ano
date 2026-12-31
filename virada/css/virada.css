@@ -362,7 +362,10 @@ body.show #telas { pointer-events: none; }
 .show-texto.ano-calmo { top: 30%; font: 200 clamp(90px, 30vw, 160px)/1 var(--font-num); color: var(--champanhe); text-shadow: 0 0 30px rgba(255, 217, 61, 0.6); }
 
 /* ---------------------------------------------------------------- depois: Feliz 2027 */
-#tela-depois { justify-content: center; overflow-y: auto; padding-bottom: calc(15vh + var(--baixo)); }
+/* centralizado pelo margin:auto da caixa (não pelo justify-content): quando o conteúdo é mais
+   alto que a tela (celular deitado), o topo — o "Feliz 2027" — continua alcançável rolando */
+#tela-depois { justify-content: flex-start; overflow-y: auto; padding-bottom: calc(15vh + var(--baixo)); }
+#tela-depois .depois-caixa { margin-top: auto; margin-bottom: auto; }
 body.show #tela-depois { pointer-events: none; }
 .depois-caixa { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
 .depois-titulo {

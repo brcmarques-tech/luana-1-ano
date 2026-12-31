@@ -243,8 +243,10 @@ function iniciarContagem() {
     return;
   }
   etapa = 'contagem';
-  if ($('tela-portao').classList.contains('ativa')) mostrarTela(document.querySelector('.tela.ativa:not(#tela-portao)')?.id || null);
   historia?.parar();
+  // a tela de trás (espera, história, portão) some: o fundo da contagem é translúcido e o
+  // relógio parado da espera aparecia como fantasma atrás do número
+  mostrarTela(null);
   preCarregarFotos();
   audio.volumeMusica(0.22, 1200);
   audio.preCarregarMusica(MUSICA_VIRADA.id);
@@ -379,13 +381,15 @@ function verNossaViradaTelaCheia(depois) {
 
   let acabou = false;
   let vigia = 0;
-  const fim = () => {
+  // visto = false: o vídeo não chegou a passar (rede travou, arquivo falhou) — não marca como
+  // visto, então na próxima vez que ela abrir a virada ele aparece de novo
+  const fim = (visto = true) => {
     if (acabou) return;
     acabou = true;
     clearInterval(vigia);
     removeEventListener('resize', enquadrar);
     document.removeEventListener('visibilitychange', aoVoltar);
-    lsMarca(LS_VIDEO_VISTO);
+    if (visto !== false) lsMarca(LS_VIDEO_VISTO);
     v.pause();
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     tela.style.opacity = '0';
@@ -400,9 +404,9 @@ function verNossaViradaTelaCheia(depois) {
       .catch((e) => { if (!acabou && e?.name !== 'AbortError') assistir.hidden = false; });
   };
   v.addEventListener('play', () => { assistir.hidden = true; audio.pausarMusica(400); });
-  v.addEventListener('ended', fim);
-  v.addEventListener('error', fim); // sem vídeo: segue pro "depois"
-  fechar.addEventListener('click', fim);
+  v.addEventListener('ended', () => fim(true));
+  v.addEventListener('error', () => fim(false)); // sem vídeo: segue pro "depois"
+  fechar.addEventListener('click', () => fim(true));
   comSom.addEventListener('click', () => {
     comSom.hidden = true;
     audio.pausarMusica(200);
@@ -423,14 +427,19 @@ function verNossaViradaTelaCheia(depois) {
 
   // vigia: vídeo que não anda por 15 s (rede caiu sem cópia guardada) ou
   // "▶ assistir" ignorado por 20 s → segue pro "Feliz 2027"
-  let ultimoT = -1, parado = 0;
+  // Rede lenta não é rede caída: enquanto o vídeo ainda está BAIXANDO (o trecho
+  // carregado cresce), espera — só desiste se nem a imagem nem o download andam.
+  let ultimoT = -1, ultimoBuf = -1, parado = 0;
   vigia = setInterval(() => {
     if (document.hidden) return;
-    const andando = v.currentTime !== ultimoT;
+    let buf = 0;
+    try { if (v.buffered.length) buf = v.buffered.end(v.buffered.length - 1); } catch { /* sem dados ainda */ }
+    const andando = v.currentTime !== ultimoT || (assistir.hidden && buf > ultimoBuf + 0.05);
     ultimoT = v.currentTime;
+    ultimoBuf = buf;
     if (andando || (v.paused && assistir.hidden)) { parado = 0; return; }
     parado += 1;
-    if (parado >= (assistir.hidden ? 15 : 20)) fim();
+    if (parado >= (assistir.hidden ? 15 : 20)) fim(false);
   }, 1000);
 }
 
