@@ -19,13 +19,13 @@ export const HORA_CARTA    = HORA_VIRADA;
 // ---- músicas do casal ("era você" em 5 línguas) ----------------------------
 export const MUSICAS = { // só uma (pedido do Bruno: a espera baixa ~20 MB, não 67)
   beijo:  { src: '../assets/audio/antes-do-primeiro-beijo.mp3', titulo: 'Antes do primeiro beijo' },
-  // só nos fogos (Bruno, 30/12): o último refrão de 'Escolheria Você', do 'Eu te escolheria naquela primeira chuva' (3:11,7) até o fim — 76 s, os fogos duram 72
-  escolheria: { src: '../assets/audio/escolheria-voce-virada.mp3', titulo: 'Escolheria Você' },
+  // só nos fogos (Bruno, 30/12): 'Meia-Noite com Você', feita no Suno com a história dos dois; começa no refrão 'Feliz ano novo, meu amor' — inteira: os fogos levam o refrão e a história, e depois do vídeo ela segue com o refrão final no 'Feliz 2027'
+  meianoite: { src: '../assets/audio/meia-noite-com-voce.mp3', titulo: 'Meia-Noite com Você' },
 };
 // ordem do player da espera
 export const PLAYLIST_ESPERA = ['beijo'];
 // a música que entra junto com os fogos (e `inicio` em segundos, se quiser cair no refrão)
-export const MUSICA_VIRADA = { id: 'escolheria', inicio: 0 };
+export const MUSICA_VIRADA = { id: 'meianoite', inicio: 0 };
 
 // ---- "Nossa história de 2026" (stories) -------------------------------------
 // data:    o que aparece grande (Caveat)
