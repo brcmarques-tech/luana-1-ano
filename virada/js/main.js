@@ -143,7 +143,19 @@ function textoPortao() {
     // sem ativação de verdade (ex.: pointerdown do dedo), criar o AudioContext só gera aviso no console
     if (navigator.userActivation && !navigator.userActivation.isActive) return;
     audio.destravar();
+    liberarVideo();
   }, { passive: true }));
+
+// iPhone: um <video> só começa COM SOM sozinho (no fim dos fogos) se ele mesmo já passou por
+// um load() dentro de um toque. Então o elemento do "Nossa virada" nasce aqui, vazio, no
+// primeiro toque da noite, e é ele que o fim do show usa. Sem toque nenhum (ou se o iPhone
+// não aceitar), nada muda: o vídeo entra mudo com o botão "🔊 tocar com som".
+let videoLiberado = null;
+function liberarVideo() {
+  if (!NOSSA_VIRADA?.video || document.getElementById('nv-tela')) return;
+  if (!videoLiberado) { videoLiberado = document.createElement('video'); videoLiberado.playsInline = true; }
+  try { videoLiberado.load(); } catch { /* segue */ }
+}
 
 $('portao-entrar').addEventListener('click', () => {
   audio.destravar();
@@ -318,7 +330,8 @@ function verNossaViradaTelaCheia(depois) {
   // capa desfocada no lugar das "barras" quando a tela não tem o formato do vídeo
   const fundo = document.createElement('div');
   Object.assign(fundo.style, { position: 'absolute', inset: '-60px', background: `#07040f url("${NOSSA_VIRADA.capa}") center / cover no-repeat`, filter: 'blur(30px) brightness(0.5)' });
-  const v = document.createElement('video');
+  const v = videoLiberado || document.createElement('video');
+  videoLiberado = null;
   v.id = 'nv-tela-video';
   v.src = NOSSA_VIRADA.video;
   v.playsInline = true;
