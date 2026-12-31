@@ -85,8 +85,27 @@ async function comPrazo(url, opts, ms) {
 // base = { srv: ms do servidor, perf: performance.now() no mesmo instante }
 let base = null;
 
+// Celular que dormiu: o performance.now() para junto e a hora confirmada fica
+// para TRÁS (nunca adianta: segue trancado, só que atrasado — a contagem mostraria
+// tempo a mais e as 23h chegariam tarde). Quando o relógio do celular anda bem
+// diferente do performance.now() desde a última leitura, pergunta a hora de novo
+// ao servidor (no máx. a cada 10 s, até ele responder). A base só muda com a
+// hora do SERVIDOR: o relógio do celular aqui só serve de aviso.
+let marca = null; // { perf, date } na última leitura boa do servidor
+let proxConferir = 0;
+function conferirSono() {
+  if (!base || !marca) return;
+  const d = (Date.now() - marca.date) - (performance.now() - marca.perf);
+  if (Math.abs(d) < 5000 || performance.now() < proxConferir) return;
+  proxConferir = performance.now() + 10000;
+  sincronizar();
+}
+
 /** hora do servidor agora (ms), ou null se ainda não deu pra confirmar. Síncrono. */
-export const horaConfirmada = () => (base ? base.srv + (performance.now() - base.perf) : null);
+export const horaConfirmada = () => {
+  conferirSono();
+  return base ? base.srv + (performance.now() - base.perf) : null;
+};
 
 function guardar() {
   const off = horaConfirmada() - Date.now();
@@ -122,6 +141,7 @@ export function sincronizar() {
   pedido ||= (async () => {
     try {
       base = await doSite().catch(() => daApi());
+      marca = { perf: performance.now(), date: Date.now() };
       guardar();
     } catch { /* sem servidor: fica como estava (base antiga continua valendo) */ }
     pedido = null;

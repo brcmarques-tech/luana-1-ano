@@ -556,9 +556,9 @@ const API_CARTA = (() => {
 const cartaGuardada = () => {
   try { const c = JSON.parse(localStorage.getItem(LS_CARTA) || 'null'); return c?.texto ? c : null; } catch { return null; }
 };
-async function buscarCarta() {
+async function buscarCarta(tentativas = 3) {
   // o servidor grátis dorme: a 1ª chamada pode levar ~50 s para acordar
-  for (let tentativa = 0; tentativa < 3; tentativa++) {
+  for (let tentativa = 0; tentativa < tentativas; tentativa++) {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 25e3);
     try {
@@ -573,9 +573,27 @@ async function buscarCarta() {
         return { carta: j };
       }
     } catch { /* sem rede / demorou: tenta de novo */ } finally { clearTimeout(t); }
-    await new Promise((ok) => setTimeout(ok, 1500 * (tentativa + 1)));
+    if (tentativa + 1 < tentativas) await new Promise((ok) => setTimeout(ok, 1500 * (tentativa + 1)));
   }
   return { falhou: true };
+}
+// A carta já chega buscada. Das 23h em diante a página pergunta por ela sozinha:
+// antes da meia-noite o servidor só responde "ainda não" (e essa visita, de 4 em
+// 4 min, não deixa o servidor grátis dormir — mesmo se o ping de fora falhar);
+// na virada ela vem e fica guardada no aparelho. Quando a Luana tocar em
+// "abrir 💌" já está lá, mesmo com o servidor lento ou a rede caindo depois.
+let cartaProx = 0;
+let cartaBuscando = false;
+let cartaJaTem = !!cartaGuardada();
+function vigiarCarta() {
+  if (cartaJaTem || cartaBuscando || performance.now() < cartaProx || !navigator.onLine) return;
+  cartaBuscando = true;
+  buscarCarta(1).then((r) => {
+    if (r.carta) { cartaJaTem = true; return; }
+    // "ainda não": de novo logo depois da hora (ou em 4 min); falhou: em 30 s
+    const espera = r.ainda ? Math.min(4 * 60e3, Math.max(1500, (Number(r.faltaMs) || 0) + 1500)) : 30e3;
+    cartaProx = performance.now() + espera;
+  }).catch(() => { cartaProx = performance.now() + 30e3; }).finally(() => { cartaBuscando = false; });
 }
 function mostrarCarta(c) {
   $('carta-titulo').textContent = c.titulo || 'Luana ❤️';
@@ -625,6 +643,7 @@ $('carta-fechar').addEventListener('click', () => $('carta').close());
 // ------------------------------------------------------------ relógio central
 function tick() {
   const t = agora();
+  if (t >= HORA_HISTORIA) vigiarCarta();
   // tela apagada perto da meia-noite: não começa contagem nem fogos no escuro
   // (a música andaria sozinha e o show ficaria parado). Ao voltar
   // (visibilitychange), começa na hora — os fogos inteiros, do início.

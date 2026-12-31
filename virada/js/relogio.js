@@ -4,6 +4,15 @@
 // avança pelo relógio do celular: fica antes da história (portão) e pergunta de
 // novo ao servidor a cada 15 s.
 //
+// Relógio mexido COM A PÁGINA ABERTA: a hora anda junto com o relógio do celular
+// (Date.now() + diferença medida), então adiantar o celular adiantaria a noite.
+// Guarda: o Date.now() é comparado com o performance.now() (que não obedece ao
+// ajuste de hora). Se os dois se desencontram (> 2 s), a hora volta a ser
+// perguntada ao servidor antes de valer; enquanto a resposta não vem, vale a
+// conta pelo performance.now() (nunca adianta). Só sem rede nenhuma o relógio do
+// celular é aceito como está (celular que dormiu sem internet não pode perder a
+// meia-noite).
+//
 // Atalhos de teste (SÓ em localhost):
 //   ?virada=antes     → 2 h antes da história começar
 //   ?virada=historia  → 23:05 do dia 31
@@ -89,6 +98,24 @@ function offsetGuardado() {
   return null;
 }
 
+// ---- guarda contra relógio mexido com a página aberta ------------------------
+const DESVIO_MAX = 2000;
+let ancora = { perf: performance.now(), date: Date.now() };
+const ancorar = () => { ancora = { perf: performance.now(), date: Date.now() }; };
+// quanto o relógio do celular andou a mais (+) ou a menos (−) que o tempo de verdade
+const desvio = () => (Date.now() - ancora.date) - (performance.now() - ancora.perf);
+let conferindo = false;
+async function conferir() {
+  if (conferindo) return;
+  conferindo = true;
+  try {
+    const off = await offsetServidor();
+    if (off != null) { offset = off; confirmado = true; }
+    // sem servidor: fica com o relógio do celular (como sempre foi sem rede)
+    ancorar();
+  } finally { conferindo = false; }
+}
+
 export async function iniciarRelogio() {
   const agoraParam = atalhos ? params.get('agora') : null;
   if (modoTeste && ALVOS[modoTeste] != null) {
@@ -102,6 +129,7 @@ export async function iniciarRelogio() {
     const off = (await offsetServidor()) ?? offsetGuardado();
     confirmado = off != null;
     offset = off ?? 0;
+    ancorar();
     if (!confirmado) {
       // sem hora nenhuma: pergunta de novo até o servidor responder
       const tentar = () => { if (!confirmado) ressincronizar(); };
@@ -120,9 +148,12 @@ let ressincronizando = false;
 export async function ressincronizar(podeMexer = () => true) {
   if (fixo || ressincronizando || (confirmado && !navigator.onLine)) return;
   ressincronizando = true;
+  const ancoraAntes = ancora;
   try {
     const off = await offsetServidor(4, 280);
     if (off == null) return;
+    // o relógio do celular pulou no meio das amostras: esta leitura não vale (o conferir() resolve)
+    if (ancora !== ancoraAntes || Math.abs(desvio()) > DESVIO_MAX) return;
     if (!confirmado) { confirmado = true; offset = off; return; } // primeira hora de verdade: vale na hora
     if (Math.abs(off - offset) > 400 && podeMexer(off - offset)) offset = off;
   } finally { ressincronizando = false; }
@@ -131,7 +162,14 @@ export async function ressincronizar(podeMexer = () => true) {
 // Sem hora do servidor, o relógio do celular não passa das 22:59 do dia 31:
 // a noite (história, contagem, fogos, vídeo) só anda com a hora confirmada.
 const TETO_SEM_SERVIDOR = HORA_HISTORIA - 60e3;
-export const agora = () => (confirmado || fixo ? Date.now() + offset : Math.min(Date.now() + offset, TETO_SEM_SERVIDOR));
+export const agora = () => {
+  if (fixo) return Date.now() + offset;
+  let t = Date.now() + offset;
+  const d = desvio();
+  // relógio do celular pulou (ou o celular dormiu): pergunta ao servidor; até lá, sem o pulo
+  if (Math.abs(d) > DESVIO_MAX) { t -= d; conferir(); }
+  return confirmado ? t : Math.min(t, TETO_SEM_SERVIDOR);
+};
 export const temHoraDoServidor = () => confirmado || fixo;
 export const agoraCarta = () => (cartaAberta ? HORA_CARTA + 1000 : agora());
 
