@@ -38,7 +38,7 @@ function acertarRelogio(nowIso, p0, p1) {
 // sem "now" na resposta (modo mock): hora do servidor do site, como o lançamento
 function relogioReserva() {
   if (base) return;
-  import('../../js/lancamento.js').then((m) => m.agoraServidor()).then((ms) => { base ||= { srv: ms, perf: performance.now() }; }).catch(() => {});
+  import('../../../js/lancamento.js').then((m) => m.agoraServidor()).then((ms) => { base ||= { srv: ms, perf: performance.now() }; }).catch(() => {});
 }
 
 const MIN_MS = 60e3;

@@ -304,9 +304,9 @@ export function confete(n = 40) {
   }
 }
 
-/** chip de filtro: [{ v, rotulo, n }] */
+/** chip de filtro: [{ v, rotulo, n }]. Até 3 chips: têm que caber na tela (360 px) sem rolar. */
 export const chips = (lista, atual, attr = 'data-filtro') =>
-  `<div class="chips" role="tablist">${lista.map((c) => `<button type="button" class="chip-f${c.v === atual ? ' on' : ''}" ${attr}="${c.v}" role="tab" aria-selected="${c.v === atual}">${c.rotulo}${c.n != null ? ` <b>${c.n}</b>` : ''}</button>`).join('')}</div>`;
+  `<div class="chips${lista.length <= 3 ? ' cabem' : ''}" role="tablist">${lista.map((c) => `<button type="button" class="chip-f${c.v === atual ? ' on' : ''}" ${attr}="${c.v}" role="tab" aria-selected="${c.v === atual}">${c.rotulo}${c.n != null ? ` <b>${c.n}</b>` : ''}</button>`).join('')}</div>`;
 
 export const vazio = (emoji, titulo, texto, extra = '') =>
   `<div class="vazio"><div class="grande">${emoji}</div><h3>${esc(titulo)}</h3><p>${esc(texto)}</p>${extra}</div>`;

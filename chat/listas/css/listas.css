@@ -26,6 +26,13 @@
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 10px 0 4px; margin: 0 -2px; }
 .chips::-webkit-scrollbar { display: none; }
 .chips.centro { justify-content: center; flex-wrap: wrap; }
+/* até 3 filtros (quero ver / vendo / vimos): dividem a largura e cabem em 360 px — o "✅ Vimos" saía da tela */
+.chips.cabem { gap: 5px; }
+.chips.cabem .chip-f { flex: 1 1 auto; padding: 7px 8px; text-align: center; }
+@media (max-width: 400px) {
+  .chips.cabem .chip-f { font-size: 12px; padding: 7px 5px; }
+  .chips.cabem .chip-f b { margin-left: 2px; font-size: 11px; padding: 1px 6px; }
+}
 .chip-f {
   flex: none; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: var(--text-soft);
   border-radius: 999px; padding: 7px 12px; font-weight: 700; font-size: 13px; white-space: nowrap; min-height: 36px;
